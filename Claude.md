@@ -48,6 +48,10 @@ abstract final class AppConfig {
 }
 ```
 backend/internal/config/config.go — typed, validated, injected:
+
+
+
+backend/internal/config/config.go — typed, validated, injected:
 ```go
 type Config struct {
     PlatformName   string
@@ -57,6 +61,7 @@ type Config struct {
     EnablePayments bool
 }
 func Load() (*Config, error) { /* read env, validate, return */ }
+
 ```
 Never os.Getenv outside config.go. Secrets live in .env (never committed).
 3. OOP & Readability
@@ -87,14 +92,17 @@ Coverage	fail if < 80 %
 Build	go build ./... · flutter build apk --debug
 
 Enforce via GitHub branch protection → Require status checks.
+<<<<<<< HEAD
 ```yaml
-
 # .github/workflows/ci.yml (sketch)
 on: [pull_request]
 jobs:
   backend:  { runs-on: ubuntu-latest, steps: [checkout, setup-go, go-test, lint] }
   frontend: { runs-on: ubuntu-latest, steps: [checkout, flutter-action, flutter-test, analyze] }
+
 ```
+=======
+
 6. Conventions
 
     Naming: Go snake_case.go / PascalCase; Dart snake_case.dart / camelCase; DB snake_case plural.
@@ -109,12 +117,13 @@ jobs:
 
 7. Commands
 ```text
-
 cd frontend && flutter run | flutter test --coverage | flutter analyze
 cd backend  && go run ./cmd/api | go test ./... -race | golangci-lint run
 make test   # both stacks
 make lint
 ```
+=======
+
 8. Rules for AI Agents
 
     One config file per stack. Do not add colors.dart, constants.dart, theme/ dirs — extend AppConfig / Config instead.
