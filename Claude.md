@@ -92,7 +92,7 @@ Coverage	fail if < 80 %
 Build	go build ./... · flutter build apk --debug
 
 Enforce via GitHub branch protection → Require status checks.
-<<<<<<< HEAD
+
 ```yaml
 # .github/workflows/ci.yml (sketch)
 on: [pull_request]
@@ -101,7 +101,6 @@ jobs:
   frontend: { runs-on: ubuntu-latest, steps: [checkout, flutter-action, flutter-test, analyze] }
 
 ```
-=======
 
 6. Conventions
 
@@ -122,7 +121,6 @@ cd backend  && go run ./cmd/api | go test ./... -race | golangci-lint run
 make test   # both stacks
 make lint
 ```
-=======
 
 8. Rules for AI Agents
 
