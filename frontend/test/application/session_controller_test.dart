@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:platform/application/providers.dart';
-import 'package:platform/application/session_controller.dart';
-import 'package:platform/data/api/api_client.dart';
-import 'package:platform/data/dto/auth_models.dart';
-import 'package:platform/data/dto/request_models.dart';
-import 'package:platform/data/repositories/request_repository.dart';
+import 'package:connect/application/providers.dart';
+import 'package:connect/application/session_controller.dart';
+import 'package:connect/data/api/api_client.dart';
+import 'package:connect/data/dto/auth_models.dart';
+import 'package:connect/data/dto/request_models.dart';
+import 'package:connect/data/repositories/request_repository.dart';
 
 import '../support/fakes.dart';
 

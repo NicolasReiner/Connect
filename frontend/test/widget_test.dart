@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:platform/app.dart';
-import 'package:platform/application/providers.dart';
-import 'package:platform/core/config/app_config.dart';
+import 'package:connect/app.dart';
+import 'package:connect/application/providers.dart';
+import 'package:connect/core/config/app_config.dart';
 
 import 'support/fakes.dart';
 

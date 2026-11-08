@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:platform/data/dto/account_models.dart';
-import 'package:platform/data/dto/auth_models.dart';
-import 'package:platform/data/dto/page_result.dart';
-import 'package:platform/data/dto/request_models.dart';
+import 'package:connect/data/dto/account_models.dart';
+import 'package:connect/data/dto/auth_models.dart';
+import 'package:connect/data/dto/page_result.dart';
+import 'package:connect/data/dto/request_models.dart';
 
 void main() {
   group('RequestDetail', () {

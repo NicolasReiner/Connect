@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:platform/data/api/api_client.dart';
+import 'package:connect/data/api/api_client.dart';
 
 /// Answers each request with the next queued status code and records the
 /// Authorization header it was sent with.

@@ -1,10 +1,10 @@
-import 'package:platform/core/storage/token_storage.dart';
-import 'package:platform/data/dto/account_models.dart';
-import 'package:platform/data/dto/auth_models.dart';
-import 'package:platform/data/dto/request_models.dart';
-import 'package:platform/data/repositories/auth_repository.dart';
-import 'package:platform/data/repositories/consent_repository.dart';
-import 'package:platform/data/repositories/intro_repository.dart';
+import 'package:connect/core/storage/token_storage.dart';
+import 'package:connect/data/dto/account_models.dart';
+import 'package:connect/data/dto/auth_models.dart';
+import 'package:connect/data/dto/request_models.dart';
+import 'package:connect/data/repositories/auth_repository.dart';
+import 'package:connect/data/repositories/consent_repository.dart';
+import 'package:connect/data/repositories/intro_repository.dart';
 
 final demoUser = User(
   id: 'user-1',
