@@ -173,21 +173,25 @@ class _AuthBrand extends StatelessWidget {
           child: const Icon(Icons.handshake_outlined, color: AppConfig.surface),
         ),
         const SizedBox(width: AppConfig.spaceMd),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              AppConfig.platformName,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: Theme.of(context).colorScheme.primary,
-                fontWeight: FontWeight.w700,
+        // Expanded lets the tagline wrap instead of overflowing on narrow
+        // phones.
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                AppConfig.platformName,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            Text(
-              AppConfig.platformTagline,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
+              Text(
+                AppConfig.platformTagline,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ),
         ),
       ],
     );

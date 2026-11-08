@@ -70,8 +70,14 @@ void main() {
     expect(AppConfig.initials('Alex Demo'), 'AD');
     expect(AppConfig.initials('  Mia  '), 'M');
     expect(AppConfig.initials('   '), '?');
-    expect(AppConfig.requestAttempt(2, AppConfig.maxRequestAttempts), 'Versuch 2 von 3');
+    expect(
+      AppConfig.requestAttempt(2, AppConfig.maxRequestAttempts),
+      'Versuch 2 von 3',
+    );
     expect(AppConfig.consentMissingCount(1), contains('1 erforderliche'));
-    expect(AppConfig.consentMissingCount(2), contains('2 erforderlichen'));
+    expect(
+      AppConfig.consentMissingCount(2),
+      'Noch 2 erforderliche Einwilligungen offen.',
+    );
   });
 }
