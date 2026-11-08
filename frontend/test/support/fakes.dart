@@ -97,8 +97,21 @@ class FakeAuthRepository implements AuthRepository {
   @override
   Future<User> me() async => meResult ?? demoUser;
 
+  int refreshCalls = 0;
+  Object? refreshError;
+  AuthResult? refreshResult;
+
   @override
-  Future<AuthResult> refresh(String refreshToken) async => authResult();
+  Future<AuthResult> refresh(String refreshToken) async {
+    refreshCalls++;
+    // Yield so concurrent callers overlap like real network calls.
+    await Future<void>.delayed(Duration.zero);
+    final error = refreshError;
+    if (error != null) {
+      throw error;
+    }
+    return refreshResult ?? authResult();
+  }
 
   @override
   Future<AuthResult> register({

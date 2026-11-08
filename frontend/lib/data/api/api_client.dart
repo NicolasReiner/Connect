@@ -57,6 +57,10 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
+/// Renews the access token after a 401 and returns the new token, or null
+/// when the session cannot be renewed.
+typedef AccessTokenRefresher = Future<String?> Function();
+
 /// Thin Dio wrapper. Repositories own endpoint paths and DTO mapping.
 class ApiClient {
   ApiClient({Dio? dio}) : _dio = dio ?? Dio() {
@@ -86,6 +90,14 @@ class ApiClient {
 
   final Dio _dio;
   String? accessToken;
+
+  /// Set by the session layer. Access tokens are short-lived, so without this
+  /// hook every call fails with 401 once the token expires mid-session.
+  AccessTokenRefresher? onUnauthorized;
+
+  /// Auth endpoints answer 401 for wrong credentials or a dead refresh token;
+  /// retrying them would loop or mask the real error.
+  static const _noRefreshPrefix = '/auth/';
 
   Future<Map<String, dynamic>> getObject(
     String path, {
@@ -120,17 +132,42 @@ class ApiClient {
     Map<String, dynamic>? query,
   }) async {
     try {
-      final response = await _dio.request<dynamic>(
-        path,
-        data: body,
-        queryParameters: query,
-        options: Options(method: method),
-      );
-      return response.data;
+      return await _send(method, path, body: body, query: query);
     } on DioException catch (error) {
-      throw ApiException.fromDio(error);
+      if (!_shouldRefresh(error, path)) {
+        throw ApiException.fromDio(error);
+      }
+      final renewed = await onUnauthorized!();
+      if (renewed == null || renewed.isEmpty) {
+        throw ApiException.fromDio(error);
+      }
+      try {
+        return await _send(method, path, body: body, query: query);
+      } on DioException catch (retryError) {
+        throw ApiException.fromDio(retryError);
+      }
     }
   }
+
+  Future<dynamic> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, dynamic>? query,
+  }) async {
+    final response = await _dio.request<dynamic>(
+      path,
+      data: body,
+      queryParameters: query,
+      options: Options(method: method),
+    );
+    return response.data;
+  }
+
+  bool _shouldRefresh(DioException error, String path) =>
+      error.response?.statusCode == 401 &&
+      onUnauthorized != null &&
+      !path.startsWith(_noRefreshPrefix);
 
   Map<String, dynamic> _asObject(dynamic data) {
     if (data is Map<String, dynamic>) {

@@ -67,39 +67,54 @@ final sessionProvider = NotifierProvider<SessionController, SessionState>(
   SessionController.new,
 );
 
+/// ID of the signed-in user. Every provider that caches per-user data watches
+/// this, so logging out and in as someone else discards the old user's data.
+final sessionUserIdProvider = Provider<String?>((ref) {
+  return ref.watch(sessionProvider.select((session) => session.user?.id));
+});
+
 final profileProvider = FutureProvider<Profile>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(profileRepositoryProvider).getProfile();
 });
 
 final skillsProvider = FutureProvider<SkillsSnapshot>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(profileRepositoryProvider).getSkills();
 });
 
 final consentsProvider = FutureProvider<ConsentOverview>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(consentRepositoryProvider).status();
 });
 
 final communitiesProvider = FutureProvider<List<Community>>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(networkRepositoryProvider).listCommunities();
 });
 
 final connectionsProvider = FutureProvider<List<Connection>>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(networkRepositoryProvider).listConnections();
 });
 
 final requestsProvider = FutureProvider<List<RequestSummary>>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(requestRepositoryProvider).list();
 });
 
 final introInboxProvider = FutureProvider<List<IntroInboxItem>>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(introRepositoryProvider).inbox();
 });
 
 final chatsProvider = FutureProvider<List<ChatSummary>>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(chatRepositoryProvider).list();
 });
 
 final notificationsProvider = FutureProvider<NotificationPage>((ref) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(notificationRepositoryProvider).list();
 });
 
@@ -107,6 +122,7 @@ final requestDetailProvider = FutureProvider.family<RequestDetail, String>((
   ref,
   requestId,
 ) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(requestRepositoryProvider).get(requestId);
 });
 
@@ -114,6 +130,7 @@ final introDetailProvider = FutureProvider.family<IntroDetail, String>((
   ref,
   introId,
 ) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(introRepositoryProvider).get(introId);
 });
 
@@ -121,6 +138,7 @@ final chatDetailProvider = FutureProvider.family<ChatDetail, String>((
   ref,
   chatId,
 ) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(chatRepositoryProvider).get(chatId);
 });
 
@@ -128,6 +146,7 @@ final chatMessagesProvider = FutureProvider.family<List<ChatMessage>, String>((
   ref,
   chatId,
 ) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(chatRepositoryProvider).messages(chatId);
 });
 
@@ -135,6 +154,7 @@ final chatLiveMessagesProvider = StreamProvider.family<ChatMessage, String>((
   ref,
   chatId,
 ) {
+  ref.watch(sessionUserIdProvider);
   return ref.watch(chatRepositoryProvider).liveMessages(chatId);
 });
 
@@ -153,6 +173,7 @@ final memberSearchProvider =
       ref,
       search,
     ) {
+      ref.watch(sessionUserIdProvider);
       return ref
           .watch(profileRepositoryProvider)
           .searchMembers(search.communityId, search.query);

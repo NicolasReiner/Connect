@@ -50,10 +50,40 @@ class SessionState {
 }
 
 class SessionController extends Notifier<SessionState> {
+  Future<String?>? _renewing;
+
   @override
   SessionState build() {
+    ref.read(apiClientProvider).onUnauthorized = renewAccessToken;
     Future<void>.microtask(_restore);
     return const SessionState.restoring();
+  }
+
+  /// Renews the access token with the stored refresh token. Concurrent 401s
+  /// share one refresh call, because the backend rotates (revokes) the
+  /// refresh token on every use and a second parallel call would fail.
+  Future<String?> renewAccessToken() {
+    return _renewing ??= _renew().whenComplete(() => _renewing = null);
+  }
+
+  Future<String?> _renew() async {
+    if (!state.isAuthenticated) {
+      // A screen still fetching right after logout must not wipe a session
+      // that is being set up concurrently.
+      return null;
+    }
+    final refreshToken = await ref
+        .read(tokenStorageProvider)
+        .readRefreshToken();
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return null;
+    }
+    final renewed = await _tryRefresh(refreshToken);
+    if (!renewed) {
+      await _clearLocalSession();
+      return null;
+    }
+    return ref.read(apiClientProvider).accessToken;
   }
 
   Future<void> _restore() async {
