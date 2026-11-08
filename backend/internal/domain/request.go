@@ -77,6 +77,7 @@ type TargetProfile struct {
 	UserID         uuid.UUID
 	DisplayName    string
 	Headline       string
+	Bio            string
 	CreatedAt      time.Time
 	LastActivityAt time.Time
 	Completeness   float64

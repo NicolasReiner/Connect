@@ -15,6 +15,7 @@ import (
 	"github.com/NicolasReiner/Connect/backend/internal/config"
 	"github.com/NicolasReiner/Connect/backend/internal/domain"
 	"github.com/NicolasReiner/Connect/backend/internal/handler"
+	"github.com/NicolasReiner/Connect/backend/internal/repository/ollama"
 	"github.com/NicolasReiner/Connect/backend/internal/repository/postgres"
 	"github.com/NicolasReiner/Connect/backend/internal/service/auth"
 	"github.com/NicolasReiner/Connect/backend/internal/service/chat"
@@ -65,22 +66,25 @@ func run() error {
 	profileService := profile.NewService(db)
 	consentService := consent.NewService(db, cfg.ConsentPolicyVersion)
 	networkService := network.NewService(db)
-	matchingService := matching.NewService(db, matching.Config{
+	matchingService := matching.NewService(db, newEmbedder(cfg.Embedding), matching.Config{
 		Policy: domain.MatchingPolicy{
-			WeightSkill:        cfg.Matching.WeightSkill,
-			WeightTrust:        cfg.Matching.WeightTrust,
-			WeightFreshness:    cfg.Matching.WeightFreshness,
-			WeightCompleteness: cfg.Matching.WeightCompleteness,
-			FreshnessHalfLife:  cfg.Matching.FreshnessHalfLife,
-			ScoreVersion:       cfg.Matching.ScoreVersion,
-			MaxAttempts:        cfg.Matching.MaxAttempts,
-			RejectedCooldown:   cfg.Matching.RejectedCooldown,
-			IntroExpiry:        cfg.Matching.IntroExpiry,
-			MinCommunitySize:   cfg.Matching.MinCommunitySize,
+			WeightSkill:          cfg.Matching.WeightSkill,
+			WeightTrust:          cfg.Matching.WeightTrust,
+			WeightFreshness:      cfg.Matching.WeightFreshness,
+			WeightCompleteness:   cfg.Matching.WeightCompleteness,
+			FreshnessHalfLife:    cfg.Matching.FreshnessHalfLife,
+			ScoreVersion:         cfg.Matching.ScoreVersion,
+			MaxAttempts:          cfg.Matching.MaxAttempts,
+			RejectedCooldown:     cfg.Matching.RejectedCooldown,
+			IntroExpiry:          cfg.Matching.IntroExpiry,
+			MinCommunitySize:     cfg.Matching.MinCommunitySize,
+			SemanticScoreVersion: cfg.Matching.SemanticScoreVersion,
+			MinSimilarity:        cfg.Matching.MinSimilarity,
+			SkillSimilarity:      cfg.Matching.SkillSimilarity,
 		},
 		PolicyVersion: cfg.ConsentPolicyVersion,
 		MaxOpenIntros: cfg.Quotas.OpenIntrosPerContact,
-	})
+	}, logger)
 	requestService := request.NewService(db, matchingService, db, db, request.Settings{
 		PolicyVersion: cfg.ConsentPolicyVersion, MaxLength: cfg.Quotas.MaxRequestLength,
 		OpenRequests:   cfg.Quotas.OpenRequestsPerRequester,
@@ -107,6 +111,7 @@ func run() error {
 
 	background := worker.New(introService, chatService, logger, cfg.WorkerInterval)
 	go background.Run(ctx)
+	go warmUpEmbedder(ctx, cfg.Embedding, logger)
 
 	server := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Port),
@@ -134,6 +139,33 @@ func run() error {
 	case err := <-errCh:
 		return err
 	}
+}
+
+// newEmbedder returns the cached local Ollama embedder, or nil to make the
+// matcher use keyword matching only.
+func newEmbedder(cfg config.Embedding) matching.Embedder {
+	if !cfg.Enabled {
+		return nil
+	}
+	client := &http.Client{Timeout: cfg.Timeout}
+	return matching.NewCachedEmbedder(
+		ollama.NewEmbedder(client, cfg.OllamaURL, cfg.Model, cfg.KeepAlive), cfg.CacheSize)
+}
+
+// warmUpEmbedder loads the model in the background so the first match does
+// not hit the short request timeout and fall back to keyword matching.
+func warmUpEmbedder(ctx context.Context, cfg config.Embedding, logger *slog.Logger) {
+	if !cfg.Enabled {
+		return
+	}
+	client := &http.Client{Timeout: cfg.WarmupTimeout}
+	embedder := ollama.NewEmbedder(client, cfg.OllamaURL, cfg.Model, cfg.KeepAlive)
+	if _, err := embedder.Embed(ctx, []string{cfg.Model}); err != nil {
+		logger.Warn("embedding model warm-up failed; matching falls back to keywords until it is reachable",
+			"model", cfg.Model, "error", err.Error())
+		return
+	}
+	logger.Info("embedding model ready", "model", cfg.Model)
 }
 
 func openDatabase(ctx context.Context, dsn string) (*postgres.DB, error) {

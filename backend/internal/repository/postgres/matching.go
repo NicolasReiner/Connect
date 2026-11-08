@@ -12,7 +12,7 @@ import (
 // four set-based queries (targets, skills, interests, contacts).
 func (db *DB) LoadTargetProfiles(ctx context.Context, communityID, requesterID, requestID uuid.UUID, excluded []uuid.UUID, policyVersion string, now time.Time, openIntrosPerContact int) ([]domain.TargetProfile, error) {
 	rows, err := db.pool.Query(ctx, `
-		SELECT u.id, u.display_name, p.headline, u.created_at, p.updated_at,
+		SELECT u.id, u.display_name, p.headline, p.bio, u.created_at, p.updated_at,
 		       LEAST(1.0, (
 		         (p.headline <> '')::int + (p.bio <> '')::int + (p.timezone <> '')::int +
 		         (p.availability <> '')::int + (p.avatar_url <> '')::int +
@@ -43,7 +43,7 @@ func (db *DB) LoadTargetProfiles(ctx context.Context, communityID, requesterID, 
 	byID := make(map[uuid.UUID]int)
 	for rows.Next() {
 		var t domain.TargetProfile
-		if err := rows.Scan(&t.UserID, &t.DisplayName, &t.Headline, &t.CreatedAt,
+		if err := rows.Scan(&t.UserID, &t.DisplayName, &t.Headline, &t.Bio, &t.CreatedAt,
 			&t.LastActivityAt, &t.Completeness); err != nil {
 			return nil, mapError(err)
 		}

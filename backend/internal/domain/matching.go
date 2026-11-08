@@ -23,6 +23,15 @@ type MatchingPolicy struct {
 	RejectedCooldown   time.Duration
 	IntroExpiry        time.Duration
 	MinCommunitySize   int
+	// SemanticScoreVersion labels matches scored with embeddings, so stored
+	// explanations show which algorithm produced them.
+	SemanticScoreVersion string
+	// MinSimilarity is the cosine similarity between request and profile
+	// below which a target is not considered relevant at all.
+	MinSimilarity float64
+	// SkillSimilarity is the cosine similarity between request and a single
+	// skill name above which that skill is cited in the explanation.
+	SkillSimilarity float64
 }
 
 // NormalizeText lowercases, trims and folds German umlauts for stable matching.
@@ -169,47 +178,70 @@ func clamp01(v float64) float64 {
 
 func round4(v float64) float64 { return math.Round(v*10000) / 10000 }
 
-// RankCandidates evaluates all targets and returns the single best match.
-// Ties are broken deterministically: score desc, trust desc, target ID asc.
+// RankCandidates is the keyword matcher: it only scores catalog skills named
+// literally in the request. It remains the fallback when no embedding model
+// is reachable. Ties are broken by selectBest.
 func RankCandidates(input MatchInput, policy MatchingPolicy) *MatchResult {
-	type ranked struct {
-		result   MatchResult
-		trust    float64
-		created  time.Time
-		targetID uuid.UUID
-	}
-	var candidates []ranked
+	var candidates []rankedCandidate
 	detected := DetectSkills(input.Text, input.Catalog)
 	if len(detected) == 0 {
 		return nil
 	}
 	for _, target := range input.Targets {
-		if target.UserID == input.RequesterID || !target.OpenToIntros {
+		if !eligibleTarget(target, input.RequesterID) {
 			continue
 		}
 		score, trust, matched := CandidateScore(target, detected, len(input.Targets), input.Now, policy)
 		if score <= 0 || len(matched) == 0 {
 			continue
 		}
-		contact := bestContact(target.Contacts)
-		reasons := []string{
-			fmt.Sprintf("%s hat %s als Skill.", target.DisplayName, strings.Join(matched, ", ")),
-			fmt.Sprintf("%s kennt beide Seiten und wurde als bester gemeinsamer Kontakt gewählt.", contact.DisplayName),
-		}
-		candidates = append(candidates, ranked{
-			result: MatchResult{
-				TargetID:        target.UserID,
-				MutualContactID: contact.UserID,
-				Score:           score,
-				ScoreVersion:    policy.ScoreVersion,
-				Reasons:         reasons,
-				MatchedSkills:   matched,
-			},
-			trust:    trust,
-			created:  target.CreatedAt,
-			targetID: target.UserID,
-		})
+		candidates = append(candidates, newRankedCandidate(target, score, trust, matched, policy.ScoreVersion))
 	}
+	return selectBest(candidates)
+}
+
+type rankedCandidate struct {
+	result   MatchResult
+	trust    float64
+	created  time.Time
+	targetID uuid.UUID
+}
+
+func eligibleTarget(target TargetProfile, requesterID uuid.UUID) bool {
+	return target.UserID != requesterID && target.OpenToIntros && len(target.Contacts) > 0
+}
+
+func newRankedCandidate(target TargetProfile, score, trust float64, matched []string, version string) rankedCandidate {
+	contact := bestContact(target.Contacts)
+	return rankedCandidate{
+		result: MatchResult{
+			TargetID:        target.UserID,
+			MutualContactID: contact.UserID,
+			Score:           score,
+			ScoreVersion:    version,
+			Reasons:         matchReasons(target, contact, matched),
+			MatchedSkills:   matched,
+		},
+		trust:    trust,
+		created:  target.CreatedAt,
+		targetID: target.UserID,
+	}
+}
+
+func matchReasons(target TargetProfile, contact MutualContactCandidate, matched []string) []string {
+	first := fmt.Sprintf("Das Profil von %s passt inhaltlich zu deinem Anliegen.", target.DisplayName)
+	if len(matched) > 0 {
+		first = fmt.Sprintf("%s hat %s als Skill.", target.DisplayName, strings.Join(matched, ", "))
+	}
+	return []string{
+		first,
+		fmt.Sprintf("%s kennt beide Seiten und wurde als bester gemeinsamer Kontakt gewählt.", contact.DisplayName),
+	}
+}
+
+// selectBest returns the top candidate. Ties are broken deterministically:
+// score desc, trust desc, target created_at asc, target ID asc.
+func selectBest(candidates []rankedCandidate) *MatchResult {
 	if len(candidates) == 0 {
 		return nil
 	}
