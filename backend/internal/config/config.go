@@ -4,6 +4,8 @@ package config
 
 import (
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -22,6 +24,32 @@ type Matching struct {
 	RejectedCooldown   time.Duration
 	IntroExpiry        time.Duration
 	MinCommunitySize   int
+	// SemanticScoreVersion labels matches ranked with embeddings.
+	SemanticScoreVersion string
+	// MinSimilarity is the request/profile similarity (best single profile
+	// field) below which a target is ignored. Calibrated on the demo data with
+	// paraphrase-multilingual: fitting profiles scored 0.51-0.61, the best
+	// unrelated ones 0.40-0.43.
+	MinSimilarity float64
+	// SkillSimilarity is the request/skill similarity needed to cite a skill.
+	SkillSimilarity float64
+}
+
+// Embedding configures the local embedding model used by the matcher.
+type Embedding struct {
+	Enabled bool
+	// OllamaURL must resolve to this host or a private network so that no
+	// request or profile text ever leaves the deployment.
+	OllamaURL string
+	Model     string
+	Timeout   time.Duration
+	// CacheSize bounds how many embedded texts are kept in memory.
+	CacheSize int
+	// KeepAlive is how long Ollama keeps the model loaded after a call.
+	KeepAlive string
+	// WarmupTimeout bounds the startup call that loads the model; loading
+	// from disk is much slower than a request against a loaded model.
+	WarmupTimeout time.Duration
 }
 
 // Quotas contains anti-spam limits from the product plan.
@@ -53,6 +81,7 @@ type Config struct {
 	PasswordMinLength        int
 	WorkerInterval           time.Duration
 	Matching                 Matching
+	Embedding                Embedding
 	Quotas                   Quotas
 	Messages                 map[string]string
 }
@@ -75,16 +104,28 @@ func Load() (*Config, error) {
 		PasswordMinLength:        envInt("PASSWORD_MIN_LENGTH", 12),
 		WorkerInterval:           envDuration("WORKER_INTERVAL", time.Minute),
 		Matching: Matching{
-			WeightSkill:        envFloat("MATCH_WEIGHT_SKILL", 0.60),
-			WeightTrust:        envFloat("MATCH_WEIGHT_TRUST", 0.25),
-			WeightFreshness:    envFloat("MATCH_WEIGHT_FRESHNESS", 0.10),
-			WeightCompleteness: envFloat("MATCH_WEIGHT_COMPLETENESS", 0.05),
-			FreshnessHalfLife:  envDuration("MATCH_FRESHNESS_HALF_LIFE", 30*24*time.Hour),
-			ScoreVersion:       env("MATCH_SCORE_VERSION", "v1"),
-			MaxAttempts:        envInt("MATCH_MAX_ATTEMPTS", 3),
-			RejectedCooldown:   envDuration("MATCH_REJECTED_COOLDOWN", 30*24*time.Hour),
-			IntroExpiry:        envDuration("INTRO_EXPIRY", 72*time.Hour),
-			MinCommunitySize:   envInt("MATCH_MIN_COMMUNITY_SIZE", 10),
+			WeightSkill:          envFloat("MATCH_WEIGHT_SKILL", 0.60),
+			WeightTrust:          envFloat("MATCH_WEIGHT_TRUST", 0.25),
+			WeightFreshness:      envFloat("MATCH_WEIGHT_FRESHNESS", 0.10),
+			WeightCompleteness:   envFloat("MATCH_WEIGHT_COMPLETENESS", 0.05),
+			FreshnessHalfLife:    envDuration("MATCH_FRESHNESS_HALF_LIFE", 30*24*time.Hour),
+			ScoreVersion:         env("MATCH_SCORE_VERSION", "v1"),
+			MaxAttempts:          envInt("MATCH_MAX_ATTEMPTS", 3),
+			RejectedCooldown:     envDuration("MATCH_REJECTED_COOLDOWN", 30*24*time.Hour),
+			IntroExpiry:          envDuration("INTRO_EXPIRY", 72*time.Hour),
+			MinCommunitySize:     envInt("MATCH_MIN_COMMUNITY_SIZE", 10),
+			SemanticScoreVersion: env("MATCH_SEMANTIC_SCORE_VERSION", "v2-embed"),
+			MinSimilarity:        envFloat("MATCH_MIN_SIMILARITY", 0.45),
+			SkillSimilarity:      envFloat("MATCH_SKILL_SIMILARITY", 0.40),
+		},
+		Embedding: Embedding{
+			Enabled:       envBool("EMBEDDING_ENABLED", true),
+			OllamaURL:     env("OLLAMA_URL", "http://localhost:11434"),
+			Model:         env("EMBEDDING_MODEL", "paraphrase-multilingual"),
+			Timeout:       envDuration("EMBEDDING_TIMEOUT", 5*time.Second),
+			CacheSize:     envInt("EMBEDDING_CACHE_SIZE", 10000),
+			KeepAlive:     env("EMBEDDING_KEEP_ALIVE", "60m"),
+			WarmupTimeout: envDuration("EMBEDDING_WARMUP_TIMEOUT", 2*time.Minute),
 		},
 		Quotas: Quotas{
 			OpenRequestsPerRequester: envInt("QUOTA_OPEN_REQUESTS", 3),
@@ -133,7 +174,38 @@ func (c *Config) validate() error {
 	if c.Quotas.MaxChatMembers != 3 {
 		return fmt.Errorf("config: MAX_CHAT_MEMBERS must be 3 for the warm-intro MVP")
 	}
+	if c.Matching.MinSimilarity < 0 || c.Matching.MinSimilarity >= 1 ||
+		c.Matching.SkillSimilarity < 0 || c.Matching.SkillSimilarity >= 1 {
+		return fmt.Errorf("config: MATCH_MIN_SIMILARITY and MATCH_SKILL_SIMILARITY must be in [0, 1)")
+	}
+	return c.Embedding.validate()
+}
+
+func (e Embedding) validate() error {
+	if !e.Enabled {
+		return nil
+	}
+	parsed, err := url.Parse(e.OllamaURL)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Hostname() == "" {
+		return fmt.Errorf("config: OLLAMA_URL must be an http(s) URL")
+	}
+	if !isPrivateHost(parsed.Hostname()) {
+		return fmt.Errorf("config: OLLAMA_URL must point to localhost or a private network host")
+	}
+	if strings.TrimSpace(e.Model) == "" || e.Timeout <= 0 || e.WarmupTimeout <= 0 || e.CacheSize < 1 {
+		return fmt.Errorf("config: EMBEDDING_MODEL, EMBEDDING_TIMEOUT, EMBEDDING_WARMUP_TIMEOUT and EMBEDDING_CACHE_SIZE must be set")
+	}
 	return nil
+}
+
+// isPrivateHost accepts loopback and private IPs, "localhost", and
+// single-label names such as a Docker Compose service ("ollama"), which can
+// only resolve inside the deployment. Public domains are rejected.
+func isPrivateHost(host string) bool {
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback() || ip.IsPrivate()
+	}
+	return host == "localhost" || !strings.Contains(host, ".")
 }
 
 func env(key, fallback string) string {

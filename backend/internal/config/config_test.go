@@ -93,6 +93,58 @@ func TestLoadRejectsChatMemberCountOtherThanThree(t *testing.T) {
 	}
 }
 
+func TestLoadEmbeddingDefaults(t *testing.T) {
+	setRequired(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	e := cfg.Embedding
+	if !e.Enabled || e.OllamaURL != "http://localhost:11434" || e.Model != "paraphrase-multilingual" ||
+		e.KeepAlive != "60m" || e.WarmupTimeout != 2*time.Minute {
+		t.Errorf("unexpected embedding defaults: %+v", e)
+	}
+	if cfg.Matching.MinSimilarity != 0.45 || cfg.Matching.SemanticScoreVersion != "v2-embed" {
+		t.Errorf("unexpected semantic matching defaults: %+v", cfg.Matching)
+	}
+}
+
+func TestLoadValidatesEmbedding(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr string
+	}{
+		{"loopback ip", map[string]string{"OLLAMA_URL": "http://127.0.0.1:11434"}, ""},
+		{"private ip", map[string]string{"OLLAMA_URL": "http://10.0.0.5:11434"}, ""},
+		{"compose service name", map[string]string{"OLLAMA_URL": "http://ollama:11434"}, ""},
+		{"public domain", map[string]string{"OLLAMA_URL": "https://api.example.com"}, "private network"},
+		{"public ip", map[string]string{"OLLAMA_URL": "http://8.8.8.8:11434"}, "private network"},
+		{"not a url", map[string]string{"OLLAMA_URL": "ollama"}, "http(s) URL"},
+		{"public url allowed when disabled", map[string]string{"OLLAMA_URL": "https://api.example.com", "EMBEDDING_ENABLED": "false"}, ""},
+		{"empty model", map[string]string{"EMBEDDING_MODEL": " "}, "EMBEDDING_MODEL"},
+		{"similarity out of range", map[string]string{"MATCH_MIN_SIMILARITY": "1.5"}, "MATCH_MIN_SIMILARITY"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequired(t)
+			for key, value := range tt.env {
+				t.Setenv(key, value)
+			}
+			_, err := Load()
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("Load() error = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("Load() error = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
 func TestLoadParsesOverrides(t *testing.T) {
 	setRequired(t)
 	t.Setenv("API_PORT", "9090")
