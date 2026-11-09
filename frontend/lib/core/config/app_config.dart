@@ -439,7 +439,8 @@ abstract final class AppConfig {
   static const introReasons = 'Warum dieser Match?';
   static const introMatchedSkills = 'Passende Skills';
   static const introExpires = 'Entscheidung bis';
-  static const introApproved = 'Einführung bestätigt. Der Chat ist offen.';
+  static const introApproved =
+      'Einführung bestätigt. Die beiden können jetzt direkt miteinander schreiben.';
   static const introDeclined = 'Einführung abgelehnt.';
   static const introAlreadyDecided =
       'Diese Einführung wurde bereits entschieden.';
@@ -452,7 +453,7 @@ abstract final class AppConfig {
       'Der Grund wird nicht an die anfragende Person weitergegeben. Du kannst ihn leer lassen.';
   static const introDeclineReason = 'Grund (optional)';
   static const introApprovalNote =
-      'Mit der Zustimmung entsteht ein Chat mit dir, der anfragenden Person und der Zielperson.';
+      'Mit der Zustimmung entsteht ein Chat zwischen der anfragenden Person und der Zielperson. Du bist nicht Teil dieses Chats.';
   static const introTargetLeaves = 'Kein Interesse — Chat verlassen';
   static const introNoLongerAvailable =
       'Diese Einführung ist nicht mehr verfügbar.';
@@ -462,7 +463,7 @@ abstract final class AppConfig {
   // ---------------------------------------------------------------------------
   static const chatsTitle = 'Chats';
   static const chatsEmpty =
-      'Noch keine Chats. Sobald eine Einführung bestätigt wird, öffnet sich hier euer dreiseitiger Chat.';
+      'Noch keine Chats. Sobald eine Einführung bestätigt wird, öffnet sich hier euer Chat.';
   static const chatTitle = 'Warm Intro';
   static const chatParticipants = 'Teilnehmende';
   static const chatComposerHint = 'Nachricht schreiben …';

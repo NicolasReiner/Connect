@@ -86,13 +86,15 @@ type Chat struct {
 	LastActivityAt time.Time
 }
 
-// ChatMemberRole distinguishes the three participants.
+// ChatMemberRole distinguishes the participants of a chat.
 type ChatMemberRole string
 
 const (
 	RoleRequester ChatMemberRole = "requester"
 	RoleTarget    ChatMemberRole = "target"
-	RoleContact   ChatMemberRole = "contact"
+	// RoleContact only appears in chats created before mutual contacts were
+	// removed from intro chats; new chats have requester and target only.
+	RoleContact ChatMemberRole = "contact"
 )
 
 // ChatMember is one participant of a chat.

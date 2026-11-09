@@ -190,13 +190,14 @@ func approveOne(ctx context.Context, tx pgx.Tx, intro domain.IntroRequest, reque
 		VALUES ($1,$2,'active',$3,$3)`, chat.ID, chat.IntroRequestID, now); err != nil {
 		return chat, err
 	}
+	// The mutual contact only opens the door: the chat belongs to the two
+	// people who were introduced, so the contact is deliberately not a member.
 	members := []struct {
 		user uuid.UUID
 		role domain.ChatMemberRole
 	}{
 		{requesterID, domain.RoleRequester},
 		{targetID, domain.RoleTarget},
-		{intro.MutualContactID, domain.RoleContact},
 	}
 	for _, member := range members {
 		if _, err := tx.Exec(ctx, `INSERT INTO chat_members
@@ -229,9 +230,6 @@ func approveOne(ctx context.Context, tx pgx.Tx, intro domain.IntroRequest, reque
 		return chat, err
 	}
 	if err := notify(ctx, tx, targetID, domain.NotifyChatStarted, "chat", chat.ID, payload, now); err != nil {
-		return chat, err
-	}
-	if err := notify(ctx, tx, intro.MutualContactID, domain.NotifyChatStarted, "chat", chat.ID, payload, now); err != nil {
 		return chat, err
 	}
 	if err := appendAudit(ctx, tx, intro.MutualContactID, "intro.approved", "intro_request",

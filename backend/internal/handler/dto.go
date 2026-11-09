@@ -320,6 +320,8 @@ func toIntroDTO(detail domain.IntroDetail, viewerIsContact bool) introDTO {
 		response.Target = &target
 		response.Reasons = detail.Reasons
 		response.DeclineReason = detail.Intro.DeclineReason
+		// The contact is not a member of the resulting chat.
+		response.ChatID = nil
 		return response
 	}
 	if detail.Intro.Status == domain.IntroApproved {

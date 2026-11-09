@@ -58,6 +58,12 @@ void main() {
     );
   });
 
+  test('intro texts keep the mutual contact out of the chat', () {
+    expect(AppConfig.introApprovalNote, contains('nicht Teil dieses Chats'));
+    expect(AppConfig.introApproved, isNot(contains('Der Chat ist offen')));
+    expect(AppConfig.chatsEmpty, isNot(contains('dreiseitig')));
+  });
+
   test('formats dates and helper strings centrally', () {
     final date = DateTime(2026, 3, 5, 14, 7);
 

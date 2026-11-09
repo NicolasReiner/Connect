@@ -587,8 +587,7 @@ INSERT INTO chats (id, intro_request_id, status, created_at, closed_at, last_act
 
 INSERT INTO chat_members (chat_id, user_id, role, joined_at, left_at, last_read_at) VALUES
   ('54000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000004', 'requester', now() - interval '2 days', NULL, now() - interval '1 hour'),
-  ('54000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000010', 'target',    now() - interval '2 days', NULL, now() - interval '2 hours'),
-  ('54000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002', 'contact',   now() - interval '2 days', NULL, now() - interval '3 hours');
+  ('54000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000010', 'target',    now() - interval '2 days', NULL, now() - interval '2 hours');
 
 INSERT INTO messages (id, chat_id, sender_id, type, body, created_at) VALUES
   ('55000000-0000-4000-8000-000000000001', '54000000-0000-4000-8000-000000000001', NULL,
@@ -601,10 +600,6 @@ INSERT INTO messages (id, chat_id, sender_id, type, body, created_at) VALUES
   ('55000000-0000-4000-8000-000000000003', '54000000-0000-4000-8000-000000000001',
    '10000000-0000-4000-8000-000000000010', 'text',
    'Gerne, Jo. Schick mir gern schon den aktuellen Entwurf, dann schaue ich vorab drauf.',
-   now() - interval '1 day'),
-  ('55000000-0000-4000-8000-000000000004', '54000000-0000-4000-8000-000000000001',
-   '10000000-0000-4000-8000-000000000002', 'text',
-   'Ich lasse euch dann mal machen. Meldet euch, wenn ich noch etwas beitragen kann!',
    now() - interval '1 hour');
 
 -- ---------------------------------------------------------------------------
@@ -620,10 +615,6 @@ INSERT INTO notifications (id, user_id, type, entity_type, entity_id, payload, r
    '{"chat_id":"54000000-0000-4000-8000-000000000001","intro_id":"52000000-0000-4000-8000-000000000002"}'::jsonb,
    now() - interval '2 days', now() - interval '2 days'),
   ('53000000-0000-4000-8000-000000000003', '10000000-0000-4000-8000-000000000010',
-   'chat_started', 'chat', '54000000-0000-4000-8000-000000000001',
-   '{"chat_id":"54000000-0000-4000-8000-000000000001","intro_id":"52000000-0000-4000-8000-000000000002"}'::jsonb,
-   now() - interval '2 days', now() - interval '2 days'),
-  ('53000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000002',
    'chat_started', 'chat', '54000000-0000-4000-8000-000000000001',
    '{"chat_id":"54000000-0000-4000-8000-000000000001","intro_id":"52000000-0000-4000-8000-000000000002"}'::jsonb,
    now() - interval '2 days', now() - interval '2 days'),

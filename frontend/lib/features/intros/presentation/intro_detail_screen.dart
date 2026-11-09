@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../../application/providers.dart';
 import '../../../core/config/app_config.dart';
@@ -23,19 +22,12 @@ class _IntroDetailScreenState extends ConsumerState<IntroDetailScreen> {
   Future<void> _approve(IntroDetail detail) async {
     setState(() => _busy = true);
     try {
-      final decision = await ref
-          .read(introRepositoryProvider)
-          .approve(detail.id);
+      await ref.read(introRepositoryProvider).approve(detail.id);
       ref.invalidate(introInboxProvider);
       ref.invalidate(introDetailProvider(detail.id));
-      ref.invalidate(chatsProvider);
       ref.invalidate(requestsProvider);
-      if (!mounted) return;
-      showMessage(context, AppConfig.introApproved);
-      final chatId = decision.chatId ?? detail.chatId;
-      if (chatId != null && chatId.isNotEmpty) {
-        context.go('/chats/$chatId');
-      }
+      // The contact is not part of the chat the approval creates, so stay here.
+      if (mounted) showMessage(context, AppConfig.introApproved);
     } on ApiException catch (error) {
       if (mounted) showMessage(context, error.message, isError: true);
     } finally {
@@ -110,9 +102,6 @@ class _IntroDetailScreenState extends ConsumerState<IntroDetailScreen> {
           busy: _busy,
           onApprove: () => _approve(data),
           onDecline: () => _decline(data),
-          onChat: data.chatId == null
-              ? null
-              : () => context.go('/chats/${data.chatId}'),
         ),
       ),
     );
@@ -126,14 +115,12 @@ class IntroDetailView extends StatelessWidget {
     this.busy = false,
     this.onApprove,
     this.onDecline,
-    this.onChat,
   });
 
   final IntroDetail detail;
   final bool busy;
   final VoidCallback? onApprove;
   final VoidCallback? onDecline;
-  final VoidCallback? onChat;
 
   @override
   Widget build(BuildContext context) {
@@ -252,14 +239,6 @@ class IntroDetailView extends StatelessWidget {
                 onPressed: busy ? null : onDecline,
                 child: const Text(AppConfig.actionDecline),
               ),
-            ] else ...[
-              const SizedBox(height: AppConfig.spaceLg),
-              if (detail.isApproved && onChat != null)
-                FilledButton.icon(
-                  onPressed: onChat,
-                  icon: const Icon(Icons.chat_bubble_outline),
-                  label: const Text(AppConfig.actionOpenChat),
-                ),
             ],
           ],
         ),

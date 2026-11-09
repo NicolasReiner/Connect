@@ -42,7 +42,7 @@ Connect dreht das Modell um:
 1. Der Requester beschreibt sein Anliegen in einem Satz.
 2. Das System findet eine passende Zielperson **und** einen gemeinsamen Kontakt.
 3. Der gemeinsame Kontakt entscheidet, ob er die beiden vorstellt.
-4. Erst nach Zustimmung entsteht ein dreiseitiger Chat.
+4. Erst nach Zustimmung entsteht ein Chat zwischen Requester und Zielperson. Der Mutual Contact öffnet nur die Tür und ist nicht Teil des Chats.
 
 Dadurch ist jeder Kontakt mit einer Empfehlung verbunden. Die Zielperson wird nicht mit fremden Anfragen überhäuft, und der Mutual Contact behält die Kontrolle über sein Netzwerk.
 
@@ -61,7 +61,7 @@ Dadurch ist jeder Kontakt mit einer Empfehlung verbunden. Die Zielperson wird ni
 | Matching | Skill-/Interessen-Matching innerhalb der Community; genau ein bester Mutual Contact |
 | Warm Intro | Inbox für Mutual Contacts, Zustimmen/Ablehnen, 72-h-Ablauf |
 | Benachrichtigung | In-App-Benachrichtigungen; E-Mail optional |
-| Chat | Automatischer 3er-Chat nach Zustimmung, Textnachrichten |
+| Chat | Automatischer Chat zwischen Requester und Zielperson nach Zustimmung, Textnachrichten |
 | Vertrauen | Melden, Blockieren, Kontingente gegen Spam |
 | Datenschutz | Einwilligungen widerrufen, Datenexport, Account-Löschung |
 | Betrieb | Audit-Log, Rate Limits, Migrations, Seed-Daten für Demo |
@@ -71,7 +71,7 @@ Dadurch ist jeder Kontakt mit einer Empfehlung verbunden. Die Zielperson wird ni
 - Import von LinkedIn-/Universitäts-Kontakten oder Scraping externer Netze
 - KI-/LLM-Matching über Drittanbieter (Datenschutz- und Kostenrisiko)
 - Direktnachrichten ohne Mutual Contact
-- Gruppen größer als drei Personen, Dateianhänge, Video-/Terminplanung
+- Gruppenchats (mehr als zwei Personen), Dateianhänge, Video-/Terminplanung
 - Native Push-Nachrichten (FCM/APNs), Mehrsprachigkeit
 - Skill-Zertifizierung, Endorsements, Reputationsscores
 - Community-Administration mit umfangreichen Moderationsrechten
@@ -110,8 +110,8 @@ Dadurch ist jeder Kontakt mit einer Empfehlung verbunden. Die Zielperson wird ni
 | Zielperson vor Zustimmung sehen | ❌ | — | ✅ | ❌ |
 | Intro-Inbox sehen | — | — | ✅ | ❌ |
 | Intro zustimmen/ablehnen | — | — | ✅ | ❌ |
-| Chat lesen/schreiben | ✅ | ✅ | ✅ | ❌ |
-| Chat verlassen | ✅ | ✅ | ✅ | — |
+| Chat lesen/schreiben | ✅ | ✅ | ❌ | ❌ |
+| Chat verlassen | ✅ | ✅ | — | — |
 | Nutzer melden/blockieren | ✅ | ✅ | ✅ | — |
 | Community einladen | — | — | — | ✅ |
 | Gemeldete Inhalte prüfen | — | — | — | ✅ (auditiert) |
@@ -155,9 +155,9 @@ Dadurch ist jeder Kontakt mit einer Empfehlung verbunden. Die Zielperson wird ni
    - passende Skills und eine kurze Begründung
    - Aktionen „Ja, vorstellen“ / „Nein, nicht jetzt“ (Ablehnungsgrund optional; wird nicht an den Requester weitergegeben)
 7. Bei Zustimmung werden in einer Transaktion angelegt:
-   - Chat mit genau drei Mitgliedern
+   - Chat mit genau zwei Mitgliedern: Requester und Target (der Mutual Contact ist kein Mitglied)
    - Systemnachricht mit Anliegen und Einführungskontext
-   - Benachrichtigungen an Requester, Target und Mutual Contact
+   - Benachrichtigungen an Requester und Target; der Mutual Contact sieht die Bestätigung in seiner Inbox
 8. Die Zielperson erhält die Info erst mit dem Chat. Sie kann den Chat **verlassen** („Kein Interesse“); damit endet die Vermittlung.
 9. Der Requester kann die Anfrage als „erledigt“ markieren. Ohne Aktivität wird sie nach 14 Tagen automatisch geschlossen.
 
@@ -200,10 +200,10 @@ sequenceDiagram
     API->>MC: Benachrichtigung "Alex sucht UI-Design, Sam kann helfen"
     Note over R: Zielperson bleibt verborgen
     MC->>API: Intro annehmen
-    API->>API: 3er-Chat + Systemnachricht anlegen
+    API->>API: Chat (Requester + Target) + Systemnachricht anlegen
     API-->>R: Chat freigeschaltet
     API-->>T: Chat freigeschaltet
-    API-->>MC: Chat freigeschaltet
+    API-->>MC: Einführung bestätigt (kein Chat-Zugang)
     R->>API: Nachricht
     API-->>T: Nachricht
     T->>API: Antwort
@@ -264,7 +264,7 @@ Zustandsübergänge werden **atomar** mit `UPDATE ... WHERE status = :expected` 
 | FR-09 | Datenschutz im Match | Zielperson vor Zustimmung nicht identifizierbar |
 | FR-10 | Intro-Inbox | Nur designierter Contact sieht und entscheidet |
 | FR-11 | Benachrichtigung | In-App bei Intro, Entscheidung, Chat-Start |
-| FR-12 | 3er-Chat | Automatisch bei Zustimmung; max. drei Mitglieder |
+| FR-12 | Intro-Chat | Automatisch bei Zustimmung; genau zwei Mitglieder (Requester, Target), Mutual Contact ausgeschlossen |
 | FR-13 | Target-Ausstieg | Target kann Chat verlassen; Status wird geschlossen |
 | FR-14 | Rematch | Max. 3 Versuche; abgelehnte Ziele 30 Tage ausgeschlossen |
 | FR-15 | Melden | Meldegrund + Referenz; Admin-Zugriff auditiert |
@@ -288,7 +288,7 @@ Zustandsübergänge werden **atomar** mit `UPDATE ... WHERE status = :expected` 
 | Anfrage-Status | `/requests/:id` | Fortschritt | matching, waiting, declined, expired, chat |
 | Intro-Inbox | `/intros` | Entscheidungen für Contacts | leer, neu, überfällig |
 | Intro-Detail | `/intros/:id` | Profile + Entscheidung | pending, approved, declined |
-| Chat-Liste | `/chats` | 3er-Chats | leer, ungelesen |
+| Chat-Liste | `/chats` | Intro-Chats | leer, ungelesen |
 | Chat | `/chats/:id` | Einführung + Austausch | laden, senden, geschlossen, verlassen |
 | Profil | `/profile` | eigenes Profil | Ansicht/Bearbeitung |
 | Einstellungen | `/settings` | Datenschutz, Konto | Consent-Status, Export, Löschen |
@@ -505,7 +505,7 @@ erDiagram
 
 - Eine `connection` ist immer beidseitig bestätigt; es gibt keine halben Kanten.
 - Ein Intro Request hat genau einen designierten Mutual Contact, der zu Requester **und** Target bestätigt verbunden ist.
-- Ein Chat gehört zu genau einem Intro Request und hat bei der Erstellung genau drei aktive Mitglieder.
+- Ein Chat gehört zu genau einem Intro Request und hat bei der Erstellung genau zwei aktive Mitglieder (Requester und Target). Der Mutual Contact ist nie Mitglied.
 - Pro Anfrage und Zielperson existiert höchstens ein Intro Request.
 - Ein Nutzer kann nicht Target und Mutual Contact derselben Anfrage sein.
 - Blockierte Nutzer werden weder als Target noch als Contact vorgeschlagen.
@@ -669,7 +669,7 @@ Basis: `/api/v1`, JSON, Bearer-JWT, UUIDs, UTC-Zeitstempel. Fehlerformat:
 | GET | `/chats/{id}` | Chat-Metadaten | Mitglied |
 | GET | `/chats/{id}/messages?cursor=` | Nachrichten | Mitglied |
 | POST | `/chats/{id}/messages` | Nachricht senden | Mitglied |
-| POST | `/chats/{id}/leave` | Chat verlassen | Target/Contact/Requester |
+| POST | `/chats/{id}/leave` | Chat verlassen | Target/Requester |
 | WS | `/chats/{id}/ws?ticket=` | Live-Updates | Mitglied + Ticket |
 | GET | `/notifications` | Benachrichtigungen | self |
 | POST | `/notifications/{id}/read` | Als gelesen markieren | self |
@@ -754,7 +754,7 @@ Optionale Admin-Endpunkte (nicht MVP): Community-Einladungen, Member-Suspendieru
 | E-Mail | Login, optional Benachrichtigung | nur Nutzer selbst / System |
 | Verbindungsgraph | Mutual-Contact-Ermittlung | System; einzelne Kanten nur Beteiligte |
 | Anliegen-Text | Intro-Kontext | Requester, Contact, nach Zustimmung Target |
-| Chat-Nachrichten | Austausch | genau drei Chat-Mitglieder |
+| Chat-Nachrichten | Austausch | genau zwei Chat-Mitglieder (Requester, Target) |
 | Audit-Metadaten | Sicherheit/Nachweis | Admin/Support, auditiert |
 
 - Kein Profil-Enumeration-Endpunkt; Mitgliedersuche ist auf die eigene Community beschränkt und rate-limitiert.
@@ -880,7 +880,7 @@ Annahme: 2 Backend-, 2 Frontend-Entwickler:innen, Design/QA geteilt. Aufwände s
 | **M2 — Netzwerk** | Verbindungen, Einladungen, Blockieren, Graph-Query, Seed-Daten | Belastbarer Verbindungsgraph | 7–9 PT |
 | **M3 — Anfrage & Matching** | Ein-Satz-Formular, Validierung, Matcher, Contact-Auswahl, Status, Rematch | Anfrage liefert verborgenen Kandidaten + Contact | 11–14 PT |
 | **M4 — Warm Intro** | Inbox, Approve/Decline, Benachrichtigungen, Expiry-Worker, Audit | Vollständiger Approval-Flow | 7–9 PT |
-| **M5 — 3er-Chat** | Chat, Systemnachricht, WebSocket, Verlassen, Melden | Einführung findet im Chat statt | 9–12 PT |
+| **M5 — Intro-Chat** | Chat, Systemnachricht, WebSocket, Verlassen, Melden | Einführung findet im Chat statt | 9–12 PT |
 | **M6 — DSGVO & Launch** | Export/Löschung, Retention-Jobs, Security-Review, E2E, Demo, Doku | Pilotfähige Version | 9–12 PT |
 
 **Summe:** ca. 55–72 PT. Kritischer Pfad: M2 → M3 → M4 → M5. Frontend kann ab M0 gegen OpenAPI-Fixtures parallel arbeiten; M6 beginnt bereits während M5 mit Export/Löschung. Die Sprintaufteilung ist ein Vorschlag und wird an den Semesterkalender angepasst.
@@ -961,7 +961,7 @@ Annahme: 2 Backend-, 2 Frontend-Entwickler:innen, Design/QA geteilt. Aufwände s
 - [ ] Matching findet Target + Mutual Contact oder erklärt sauber, warum nicht.
 - [ ] Target ist vor Zustimmung nicht identifizierbar.
 - [ ] Mutual Contact kann zustimmen/ablehnen; Entscheidung ist idempotent und auditierbar.
-- [ ] Zustimmung erzeugt genau einen 3er-Chat mit Systemnachricht.
+- [ ] Zustimmung erzeugt genau einen Chat zwischen Requester und Target mit Systemnachricht; der Mutual Contact ist kein Mitglied.
 - [ ] Target kann den Chat verlassen; Blockieren/Melden funktionieren.
 - [ ] Rematch-Limits und Expiry greifen.
 

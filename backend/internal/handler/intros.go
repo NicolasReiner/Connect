@@ -97,8 +97,7 @@ func (h *Handler) decideIntro(w http.ResponseWriter, r *http.Request, approve bo
 	if outcome.Intro.DecidedAt != nil {
 		response["decided_at"] = outcome.Intro.DecidedAt
 	}
-	if outcome.Chat != nil {
-		response["chat_id"] = outcome.Chat.ID
-	}
+	// Only the mutual contact decides, and they are not a member of the chat
+	// the approval creates, so its id is not part of this response.
 	writeJSON(w, http.StatusOK, response)
 }
