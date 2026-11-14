@@ -1,8 +1,8 @@
 # Plan: Auftrag im Chat — Preis in Punkten, Annahme, Abschluss
 
 **Projekt:** Connect — Software Praktikum WS 2026/27
-**Status:** Entwurf zur Review
-**Branch (Vorschlag):** `feat/chat-deal`
+**Status:** Umgesetzt auf `feat/chat-deal` (ein Feature-Branch)
+**Branch:** `feat/chat-deal`
 **Grundlage:** [`plan-warm-intro.md`](plan-warm-intro.md), [`Claude.md`](../Claude.md)
 
 ---
@@ -192,7 +192,7 @@ Jede Methode ≤ 40 Zeilen, Audit-Event **ohne Inhalt** (nur IDs, Betrag, Status
 | POST | `/deals/{id}/cancel` | Vom angenommenen Auftrag zurücktreten | Target |
 | POST | `/chats/{id}/complete` | Auftrag abschließen + Chat schließen | Requester |
 
-Rate Limit wie Intro-Entscheidungen (30/min). `GET /chats/{id}` liefert den aktuellen Auftrag mit. WS-Event `{"type":"deal","deal":{…}}` zusätzlich zu Nachrichten. `POST /requests/{id}/complete` bleibt bestehen und delegiert an dieselbe Logik.
+Rate Limit wie Intro-Entscheidungen (30/min). Alle Routen gibt es nur bei `ENABLE_POINTS=true`. `GET /chats/{id}` liefert das neueste Angebot (`deal`) mit. Jede Aktion schreibt eine Systemnachricht und sendet per WebSocket `message.created` und `deal.updated`. `POST /requests/{id}/complete` und `/requests/{id}/cancel` ziehen ein offenes Angebot zurück, verweigern aber mit `409 DEAL_IN_PROGRESS`, solange ein Auftrag angenommen ist — der wird nur im Chat abgeschlossen oder vom Target abgelehnt.
 
 ---
 
@@ -206,9 +206,10 @@ Rate Limit wie Intro-Entscheidungen (30/min). `GET /chats/{id}` liefert den aktu
 | `features/chat/application/deal_controller.dart` | Logik (Offer/Accept/Decline/Complete), Fehler-Mapping |
 | `features/chat/presentation/widgets/deal_banner.dart` | Leiste oben im Chat: aktueller Status + passende Buttons je Rolle |
 | `features/chat/presentation/widgets/offer_sheet.dart` | Bottom-Sheet: Punkte eingeben, optionale Notiz, eigener Kontostand |
-| `features/chat/presentation/widgets/complete_dialog.dart` | Bestätigung „Auftrag abschließen? Punkte werden übertragen, Chat wird geschlossen.“ |
+| `features/chat/presentation/widgets/deal_actions.dart` | Führt eine Aktion aus; „Auftrag abschließen“ und „Auftrag ablehnen“ werden vorher über den bestehenden `showConfirmDialog` bestätigt |
+| `features/chat/presentation/widgets/chat_widgets.dart` | Aus `chat_screen.dart` ausgelagerte Header-, Nachrichten- und Eingabe-Widgets |
 | `chat_screen.dart` | Nur einbinden; vorhandene Teile auslagern, damit die Datei < 300 Zeilen bleibt |
-| `profile_screen.dart` / `home_screen.dart` | Punktestand anzeigen |
+| `features/profile/presentation/points_card.dart` | Punktestand (verfügbar/reserviert) im Profil |
 | `core/config/app_config.dart` | `enablePoints`, Texte, Abstände — **keine** eigenen Konstantendateien |
 
 **UI-Regeln**
@@ -237,20 +238,17 @@ Punkte-Flows zählen als **kritischer Pfad (≥ 95 % Coverage)**.
 
 ---
 
-## 9. Umsetzung in PRs (< 400 LOC je PR)
+## 9. Umsetzung
 
-| # | PR | Inhalt |
-|---|---|---|
-| 1 | `feat(points): ledger and accounts` | Migration, Config, Domain, Repository + Tests für Konten/Startguthaben, `GET /me/points` |
-| 2 | `feat(deals): offers in chat` | `chat_deals`, Offer/Accept/Decline/Withdraw, WS-Event, Notifications |
-| 3 | `feat(deals): complete and close chat` | Complete/Cancel, Anpassung `LeaveChat` + Inaktivitäts-Worker |
-| 4 | `refactor(chat): split chat screen` | `chat_screen.dart` unter 300 Zeilen, ohne Verhaltensänderung |
-| 5 | `feat(chat): deal banner and offer sheet` | DTOs, Repository, Controller, Widgets + Tests |
-| 6 | `docs: update warm-intro plan` | §3, §5.5, §11.1 des Warm-Intro-Plans und OpenAPI nachziehen |
+Alles liegt auf **einem** Feature-Branch `feat/chat-deal`. Die Migration `0002_points_deals` enthält Punktekonten, Ledger und `chat_deals` zusammen.
 
-Abhängigkeiten: 1 → 2 → 3; 4 parallel zu 1–3; 5 nach 2 (gegen Fixtures schon früher möglich).
-
----
+| Bereich | Stand |
+|---|---|
+| Backend: Punkte, Angebote, Annahme/Ablehnung, Abschluss, „Auftrag ablehnen“ | umgesetzt |
+| Bestehende Pfade (Chat verlassen, Anfrage abbrechen/erledigen, Inaktivität, Konto-Löschung) | an Auftragsregeln angepasst |
+| Frontend: Banner, Angebots-Sheet, Bestätigungen, Punkte im Profil, `chat_screen.dart` aufgeteilt | umgesetzt |
+| Unit- und Widget-Tests Backend und Flutter | grün |
+| Repository-Tests gegen Postgres (`CONNECT_TEST_DATABASE_URL`) | geschrieben, laufen nur mit Test-Datenbank |
 
 ## 10. Offene Entscheidungen (mit Empfehlung)
 

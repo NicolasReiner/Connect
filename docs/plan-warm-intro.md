@@ -75,7 +75,7 @@ Dadurch ist jeder Kontakt mit einer Empfehlung verbunden. Die Zielperson wird ni
 - Native Push-Nachrichten (FCM/APNs), Mehrsprachigkeit
 - Skill-Zertifizierung, Endorsements, Reputationsscores
 - Community-Administration mit umfangreichen Moderationsrechten
-- Bezahlfunktionen
+- Bezahlfunktionen (virtuelle Punkte im Chat sind kein Geld, siehe [`plan-auftrag-punkte.md`](plan-auftrag-punkte.md))
 
 ### 3.3 Spätere Ausbaustufen
 
@@ -242,8 +242,8 @@ stateDiagram-v2
 | `WAITING_FOR_INTRO → CHAT_ACTIVE` | Mutual Contact | Status `PENDING`, Actor = Contact | Chat + Systemnachricht + Notifications |
 | `WAITING_FOR_INTRO → INTRO_DECLINED` | Mutual Contact | Status `PENDING`, Actor = Contact | Notification an Requester |
 | `WAITING_FOR_INTRO → EXPIRED` | Worker | `expires_at < now` | Notification, Rematch erlaubt |
-| `CHAT_ACTIVE → COMPLETED` | Requester / Worker | Mitglied des Chats | Chat schreibgeschützt |
-| `CHAT_ACTIVE → CLOSED_BY_TARGET` | Target | Mitglied des Chats | Chat schreibgeschützt |
+| `CHAT_ACTIVE → COMPLETED` | Requester / Worker | Mitglied des Chats; Worker nur ohne offenes/angenommenes Angebot | Chat schreibgeschützt; angenommener Auftrag zahlt Punkte an Target |
+| `CHAT_ACTIVE → CLOSED_BY_TARGET` | Target (verlassen oder „Auftrag ablehnen“) | Mitglied des Chats | Chat schreibgeschützt; reservierte Punkte zurück an Requester |
 
 Zustandsübergänge werden **atomar** mit `UPDATE ... WHERE status = :expected` ausgeführt, damit Doppelklicks und parallele Requests keinen zweiten Chat erzeugen.
 
@@ -670,6 +670,13 @@ Basis: `/api/v1`, JSON, Bearer-JWT, UUIDs, UTC-Zeitstempel. Fehlerformat:
 | GET | `/chats/{id}/messages?cursor=` | Nachrichten | Mitglied |
 | POST | `/chats/{id}/messages` | Nachricht senden | Mitglied |
 | POST | `/chats/{id}/leave` | Chat verlassen | Target/Requester |
+| POST | `/chats/{id}/offers` | Preis in Punkten vorschlagen | Mitglied, Chat aktiv |
+| POST | `/deals/{id}/accept` | Angebot annehmen (Punkte reservieren) | Gegenseite |
+| POST | `/deals/{id}/decline` | Angebot ablehnen, Chat bleibt offen | Gegenseite |
+| POST | `/deals/{id}/withdraw` | Angebot zurückziehen | Anbieter |
+| POST | `/chats/{id}/complete` | Auftrag abschließen, Chat schließen | Requester |
+| POST | `/chats/{id}/decline-job` | Auftrag ablehnen, Chat schließen | Target |
+| GET | `/me/points` | Punktestand und letzte Buchungen | self |
 | WS | `/chats/{id}/ws?ticket=` | Live-Updates | Mitglied + Ticket |
 | GET | `/notifications` | Benachrichtigungen | self |
 | POST | `/notifications/{id}/read` | Als gelesen markieren | self |
