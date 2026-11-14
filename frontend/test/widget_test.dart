@@ -1,30 +1,61 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:connect/app.dart';
+import 'package:connect/application/providers.dart';
+import 'package:connect/core/config/app_config.dart';
 
-import 'package:platform/main.dart';
+import 'support/fakes.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  late FakeAuthRepository auth;
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  Future<void> pumpApp(WidgetTester tester) async {
+    auth = FakeAuthRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          tokenStorageProvider.overrideWithValue(FakeTokenStorage()),
+          authRepositoryProvider.overrideWithValue(auth),
+        ],
+        child: const ConnectApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+  testWidgets('without a stored session the app opens the login screen', (
+    tester,
+  ) async {
+    await pumpApp(tester);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.text(AppConfig.loginTitle), findsOneWidget);
+    expect(find.text(AppConfig.loginButton), findsOneWidget);
+  });
+
+  testWidgets('login screen fits a narrow phone without overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await pumpApp(tester);
+
+    expect(tester.takeException(), isNull);
+    expect(find.text(AppConfig.platformTagline), findsOneWidget);
+  });
+
+  testWidgets('submitting an empty login form validates locally', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+
+    await tester.tap(find.widgetWithText(FilledButton, AppConfig.loginButton));
+    await tester.pumpAndSettle();
+
+    expect(find.text(AppConfig.authEmailRequired), findsOneWidget);
+    expect(find.text(AppConfig.authPasswordRequired), findsOneWidget);
+    expect(auth.loginCalls, 0);
   });
 }
