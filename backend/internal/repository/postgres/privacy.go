@@ -218,7 +218,11 @@ func (db *DB) AnonymizeAccount(ctx context.Context, userID uuid.UUID, now time.T
 			WHERE user_id = $1`, userID, now); err != nil {
 			return err
 		}
+		if err := settleDealsOfUser(ctx, tx, userID, now); err != nil {
+			return err
+		}
 		statements := []string{
+			`UPDATE chat_deals SET note = NULL WHERE offered_by = $1`,
 			`DELETE FROM user_skills WHERE user_id = $1`,
 			`DELETE FROM user_interests WHERE user_id = $1`,
 			`DELETE FROM connections WHERE user_low_id = $1 OR user_high_id = $1`,

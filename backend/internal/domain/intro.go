@@ -151,6 +151,8 @@ type ChatDetail struct {
 	RequestText    string
 	Participants   []ChatParticipant
 	LastActivityAt time.Time
+	// Deal is the chat's most recent offer or deal, if any.
+	Deal *Deal
 }
 
 // NotificationType is the kind of in-app event.
@@ -164,6 +166,10 @@ const (
 	NotifyChatStarted    NotificationType = "chat_started"
 	NotifyChatClosed     NotificationType = "chat_closed"
 	NotifyConsentRevoked NotificationType = "consent_revoked"
+	NotifyDealOffered    NotificationType = "deal_offered"
+	NotifyDealAccepted   NotificationType = "deal_accepted"
+	NotifyDealDeclined   NotificationType = "deal_declined"
+	NotifyDealCompleted  NotificationType = "deal_completed"
 )
 
 // Notification is an in-app message with a deep-link target.

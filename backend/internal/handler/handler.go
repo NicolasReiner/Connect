@@ -26,6 +26,7 @@ type Deps struct {
 	Notifications NotificationService
 	Privacy       PrivacyService
 	Points        PointsService
+	Deals         DealService
 	Tokens        middleware.TokenVerifier
 	Logger        *slog.Logger
 }
@@ -43,6 +44,7 @@ type Handler struct {
 	notifications NotificationService
 	privacy       PrivacyService
 	points        PointsService
+	deals         DealService
 	tokens        middleware.TokenVerifier
 	logger        *slog.Logger
 	hub           *chatHub
@@ -57,7 +59,7 @@ func New(deps Deps) *Handler {
 		cfg: deps.Config, auth: deps.Auth, profile: deps.Profile, consent: deps.Consent,
 		network: deps.Network, requests: deps.Requests, intros: deps.Intros,
 		chats: deps.Chats, notifications: deps.Notifications, privacy: deps.Privacy,
-		points: deps.Points, tokens: deps.Tokens, logger: deps.Logger, hub: newChatHub(),
+		points: deps.Points, deals: deps.Deals, tokens: deps.Tokens, logger: deps.Logger, hub: newChatHub(),
 	}
 }
 
@@ -88,7 +90,7 @@ func (h *Handler) Router() http.Handler {
 			r.Delete("/me", h.deleteMe)
 			r.Get("/me/export", h.export)
 			if h.cfg.Points.Enabled {
-				r.Get("/me/points", h.getPoints)
+				h.pointRoutes(r)
 			}
 			r.Get("/me/profile", h.getProfile)
 			r.Put("/me/profile", h.putProfile)
@@ -149,4 +151,18 @@ func (h *Handler) msg(code domain.ErrorCode) string {
 		return message
 	}
 	return h.cfg.Messages[string(domain.CodeInternal)]
+}
+
+// pointRoutes registers the virtual points and chat deal endpoints.
+func (h *Handler) pointRoutes(r chi.Router) {
+	r.Get("/me/points", h.getPoints)
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.RateLimit(30, time.Minute, h.msg(domain.CodeRateLimited)))
+		r.Post("/chats/{id}/offers", h.createOffer)
+		r.Post("/chats/{id}/complete", h.completeChat)
+		r.Post("/chats/{id}/decline-job", h.declineJob)
+		r.Post("/deals/{id}/accept", h.decideOffer(domain.DecisionAccept))
+		r.Post("/deals/{id}/decline", h.decideOffer(domain.DecisionDecline))
+		r.Post("/deals/{id}/withdraw", h.decideOffer(domain.DecisionWithdraw))
+	})
 }

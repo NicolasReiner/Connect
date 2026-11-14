@@ -74,6 +74,8 @@ type Points struct {
 	MaxOffer int
 	// HistoryLimit bounds the ledger entries returned with the balance.
 	HistoryLimit int
+	// MaxNoteLength caps the optional note attached to an offer.
+	MaxNoteLength int
 }
 
 // Config is the validated, injected application configuration.
@@ -151,10 +153,11 @@ func Load() (*Config, error) {
 			AutoCompleteAfter:        envDuration("AUTO_COMPLETE_AFTER", 14*24*time.Hour),
 		},
 		Points: Points{
-			Enabled:      envBool("ENABLE_POINTS", true),
-			StartBalance: envInt("POINTS_START_BALANCE", 100),
-			MaxOffer:     envInt("POINTS_MAX_OFFER", 1000),
-			HistoryLimit: envInt("POINTS_HISTORY_LIMIT", 20),
+			Enabled:       envBool("ENABLE_POINTS", true),
+			StartBalance:  envInt("POINTS_START_BALANCE", 100),
+			MaxOffer:      envInt("POINTS_MAX_OFFER", 1000),
+			HistoryLimit:  envInt("POINTS_HISTORY_LIMIT", 20),
+			MaxNoteLength: envInt("POINTS_MAX_NOTE_LENGTH", 280),
 		},
 	}
 	port, err := envIntE("API_PORT", 8080)
@@ -212,6 +215,9 @@ func (p Points) validate() error {
 	}
 	if p.HistoryLimit < 1 || p.HistoryLimit > 100 {
 		return fmt.Errorf("config: POINTS_HISTORY_LIMIT must be between 1 and 100")
+	}
+	if p.MaxNoteLength < 1 {
+		return fmt.Errorf("config: POINTS_MAX_NOTE_LENGTH must be positive")
 	}
 	return nil
 }
@@ -332,5 +338,15 @@ func defaultMessages() map[string]string {
 		"SELF_ACTION_NOT_ALLOWED": "Du kannst diese Aktion nicht an dir selbst ausführen.",
 		"INTERNAL":                "Es ist ein unerwarteter Fehler aufgetreten.",
 		"CHAT_SYSTEM_MESSAGE":     "Ihr wurdet über einen gemeinsamen Kontakt miteinander bekannt gemacht. Anliegen: {{request_text}}",
+		"INSUFFICIENT_POINTS":     "Dafür reichen die Punkte nicht aus.",
+		"DEAL_IN_PROGRESS":        "Es läuft ein angenommener Auftrag. Schließe ihn im Chat ab oder lass ihn vom Gegenüber ablehnen.",
+		"OFFER_NOT_OPEN":          "Dieses Angebot ist nicht mehr offen.",
+		"DEAL_OFFERED_MESSAGE":    "Neues Angebot: {{amount}} Punkte.",
+		"DEAL_ACCEPTED_MESSAGE":   "Angebot über {{amount}} Punkte angenommen. Die Punkte sind reserviert.",
+		"DEAL_DECLINED_MESSAGE":   "Angebot über {{amount}} Punkte abgelehnt.",
+		"DEAL_WITHDRAWN_MESSAGE":  "Angebot über {{amount}} Punkte zurückgezogen.",
+		"DEAL_COMPLETED_MESSAGE":  "Auftrag abgeschlossen: {{amount}} Punkte wurden übertragen. Der Chat ist geschlossen.",
+		"CHAT_COMPLETED_MESSAGE":  "Der Chat wurde abgeschlossen.",
+		"JOB_DECLINED_MESSAGE":    "Der Auftrag wurde abgelehnt. Der Chat ist geschlossen.",
 	}
 }

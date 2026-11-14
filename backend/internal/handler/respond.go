@@ -58,7 +58,8 @@ func statusFor(code domain.ErrorCode) int {
 	case domain.CodeNotFound:
 		return http.StatusNotFound
 	case domain.CodeConflict, domain.CodeAlreadyMember, domain.CodeAlreadyConnected,
-		domain.CodeIntroDecided, domain.CodeChatClosed, domain.CodeUserExists:
+		domain.CodeIntroDecided, domain.CodeChatClosed, domain.CodeUserExists,
+		domain.CodeDealInProgress, domain.CodeOfferNotOpen:
 		return http.StatusConflict
 	case domain.CodeIntroExpired:
 		return http.StatusGone
@@ -66,7 +67,8 @@ func statusFor(code domain.ErrorCode) int {
 		return http.StatusPreconditionFailed
 	case domain.CodeQuotaExceeded, domain.CodeRateLimited:
 		return http.StatusTooManyRequests
-	case domain.CodeNoMatch, domain.CodeCommunitySmall, domain.CodeInvalidInvite:
+	case domain.CodeNoMatch, domain.CodeCommunitySmall, domain.CodeInvalidInvite,
+		domain.CodeInsufficientPoints:
 		return http.StatusUnprocessableEntity
 	default:
 		return http.StatusInternalServerError

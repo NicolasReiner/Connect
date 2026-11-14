@@ -42,6 +42,27 @@ func TestToIntroDTOChatVisibility(t *testing.T) {
 	}
 }
 
+func TestToDealEventDTO(t *testing.T) {
+	chatID, offerer := uuid.New(), uuid.New()
+	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)
+	deal := &domain.Deal{ID: uuid.New(), ChatID: chatID, OfferedBy: &offerer, Amount: 30,
+		Note: "bis Freitag", Status: domain.DealAccepted, CreatedAt: now, DecidedAt: &now}
+	message := domain.Message{ID: uuid.New(), ChatID: chatID, Type: domain.MessageSystem, Body: "ok", CreatedAt: now}
+
+	got := toDealEventDTO(domain.DealEvent{ChatID: chatID, ChatStatus: domain.ChatActive, Deal: deal, Message: message})
+
+	assert.Equal(t, chatID, got.ChatID)
+	assert.Equal(t, domain.ChatActive, got.ChatStatus)
+	assert.Equal(t, &dealDTO{ID: deal.ID, ChatID: chatID, OfferedBy: &offerer, Amount: 30,
+		Note: "bis Freitag", Status: domain.DealAccepted, CreatedAt: now, DecidedAt: &now}, got.Deal)
+	assert.Equal(t, toMessageDTO(message), got.Message)
+}
+
+func TestDealDTOIsNilWithoutDeal(t *testing.T) {
+	assert.Nil(t, toDealDTO(nil))
+	assert.Nil(t, toChatDetailDTO(domain.ChatDetail{}).Deal)
+}
+
 func TestToPointsDTO(t *testing.T) {
 	dealID := uuid.New()
 	now := time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC)

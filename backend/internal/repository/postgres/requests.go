@@ -288,6 +288,9 @@ func (db *DB) CancelRequest(ctx context.Context, id, requesterID uuid.UUID, now 
 			WHERE request_id = $1 AND status = 'PENDING'`, id, now); err != nil {
 			return err
 		}
+		if err := blockAcceptedDealsOfRequest(ctx, tx, id, now); err != nil {
+			return err
+		}
 		_, err = tx.Exec(ctx, `UPDATE chats SET status = 'closed', closed_at = $2
 			WHERE intro_request_id IN (SELECT id FROM intro_requests WHERE request_id = $1)
 			  AND status = 'active'`, id, now)
@@ -306,6 +309,9 @@ func (db *DB) CompleteRequest(ctx context.Context, id, requesterID uuid.UUID, no
 		}
 		if tag.RowsAffected() == 0 {
 			return domain.NewError(domain.CodeConflict)
+		}
+		if err := blockAcceptedDealsOfRequest(ctx, tx, id, now); err != nil {
+			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE chats SET status = 'completed', closed_at = $2
 			WHERE intro_request_id IN (SELECT id FROM intro_requests WHERE request_id = $1)

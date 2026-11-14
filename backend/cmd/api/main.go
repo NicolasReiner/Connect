@@ -20,6 +20,7 @@ import (
 	"github.com/NicolasReiner/Connect/backend/internal/service/auth"
 	"github.com/NicolasReiner/Connect/backend/internal/service/chat"
 	"github.com/NicolasReiner/Connect/backend/internal/service/consent"
+	"github.com/NicolasReiner/Connect/backend/internal/service/deal"
 	"github.com/NicolasReiner/Connect/backend/internal/service/intro"
 	"github.com/NicolasReiner/Connect/backend/internal/service/matching"
 	"github.com/NicolasReiner/Connect/backend/internal/service/network"
@@ -107,11 +108,23 @@ func run() error {
 		HistoryLimit: cfg.Points.HistoryLimit,
 	})
 
+	m := cfg.Messages
+	dealService := deal.NewService(db, deal.Settings{
+		MaxOffer: cfg.Points.MaxOffer, MaxNoteLength: cfg.Points.MaxNoteLength,
+		StartBalance: cfg.Points.StartBalance,
+		Templates: deal.Templates{
+			Offered: m["DEAL_OFFERED_MESSAGE"], Accepted: m["DEAL_ACCEPTED_MESSAGE"],
+			Declined: m["DEAL_DECLINED_MESSAGE"], Withdrawn: m["DEAL_WITHDRAWN_MESSAGE"],
+			Completed: m["DEAL_COMPLETED_MESSAGE"], ChatCompleted: m["CHAT_COMPLETED_MESSAGE"],
+			JobDeclined: m["JOB_DECLINED_MESSAGE"],
+		},
+	})
+
 	h := handler.New(handler.Deps{
 		Config: cfg, Auth: authService, Profile: profileService, Consent: consentService,
 		Network: networkService, Requests: requestService, Intros: introService,
 		Chats: chatService, Notifications: notificationService, Privacy: privacyService,
-		Points: pointsService, Tokens: tokens, Logger: logger,
+		Points: pointsService, Deals: dealService, Tokens: tokens, Logger: logger,
 	})
 
 	background := worker.New(introService, chatService, logger, cfg.WorkerInterval)

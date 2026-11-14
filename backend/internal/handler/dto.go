@@ -163,6 +163,7 @@ type chatDetailDTO struct {
 	CreatedAt      time.Time         `json:"created_at"`
 	ClosedAt       *time.Time        `json:"closed_at,omitempty"`
 	LastActivityAt time.Time         `json:"last_activity_at"`
+	Deal           *dealDTO          `json:"deal"`
 }
 
 type messageDTO struct {
@@ -363,7 +364,7 @@ func toChatDetailDTO(detail domain.ChatDetail) chatDetailDTO {
 		ID: detail.Chat.ID, Status: detail.Chat.Status, RequestText: detail.RequestText,
 		Participants: toParticipantDTOs(detail.Participants),
 		CreatedAt:    detail.Chat.CreatedAt, ClosedAt: detail.Chat.ClosedAt,
-		LastActivityAt: detail.Chat.LastActivityAt,
+		LastActivityAt: detail.Chat.LastActivityAt, Deal: toDealDTO(detail.Deal),
 	}
 }
 
