@@ -6,6 +6,7 @@ import '../../../application/providers.dart';
 import '../../../core/config/app_config.dart';
 import '../../../data/dto/account_models.dart';
 import '../../../shared/widgets.dart';
+import 'points_card.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -81,6 +82,10 @@ class ProfileScreen extends ConsumerWidget {
                       title: AppConfig.fieldBio,
                       child: Text(data.bio),
                     ),
+                  ],
+                  if (AppConfig.enablePoints) ...[
+                    const SizedBox(height: AppConfig.spaceMd),
+                    const PointsCard(),
                   ],
                   const SizedBox(height: AppConfig.spaceMd),
                   SectionCard(

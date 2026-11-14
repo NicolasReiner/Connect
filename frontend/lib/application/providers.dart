@@ -5,10 +5,12 @@ import '../../data/api/api_client.dart';
 import '../../data/dto/account_models.dart';
 import '../../data/dto/auth_models.dart';
 import '../../data/dto/chat_models.dart';
+import '../../data/dto/deal_models.dart';
 import '../../data/dto/request_models.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/repositories/chat_repository.dart';
 import '../../data/repositories/consent_repository.dart';
+import '../../data/repositories/deal_repository.dart';
 import '../../data/repositories/intro_repository.dart';
 import '../../data/repositories/network_repository.dart';
 import '../../data/repositories/notification_repository.dart';
@@ -53,6 +55,10 @@ final introRepositoryProvider = Provider<IntroRepository>((ref) {
 
 final chatRepositoryProvider = Provider<ChatRepository>((ref) {
   return ApiChatRepository(ref.watch(apiClientProvider));
+});
+
+final dealRepositoryProvider = Provider<DealRepository>((ref) {
+  return ApiDealRepository(ref.watch(apiClientProvider));
 });
 
 final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
@@ -111,6 +117,11 @@ final introInboxProvider = FutureProvider<List<IntroInboxItem>>((ref) {
 final chatsProvider = FutureProvider<List<ChatSummary>>((ref) {
   ref.watch(sessionUserIdProvider);
   return ref.watch(chatRepositoryProvider).list();
+});
+
+final pointsProvider = FutureProvider<PointsOverview>((ref) {
+  ref.watch(sessionUserIdProvider);
+  return ref.watch(dealRepositoryProvider).points();
 });
 
 final notificationsProvider = FutureProvider<NotificationPage>((ref) {

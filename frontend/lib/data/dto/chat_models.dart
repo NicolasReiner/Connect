@@ -1,3 +1,4 @@
+import 'deal_models.dart';
 import 'json_helpers.dart';
 
 class ChatParticipant {
@@ -72,6 +73,7 @@ class ChatDetail {
     required this.createdAt,
     required this.lastActivityAt,
     this.closedAt,
+    this.deal,
   });
 
   factory ChatDetail.fromJson(Map<String, dynamic> json) => ChatDetail(
@@ -85,6 +87,9 @@ class ChatDetail {
     createdAt: jsonDate(json['created_at']),
     closedAt: jsonDateOrNull(json['closed_at']),
     lastActivityAt: jsonDate(json['last_activity_at']),
+    deal: json['deal'] is Map
+        ? Deal.fromJson((json['deal'] as Map).cast<String, dynamic>())
+        : null,
   );
 
   final String id;
@@ -95,7 +100,20 @@ class ChatDetail {
   final DateTime? closedAt;
   final DateTime lastActivityAt;
 
+  /// The chat's most recent offer or deal, if any.
+  final Deal? deal;
+
   bool get isActive => status == 'active';
+
+  /// The role ('requester' or 'target') of [userId], if still a member.
+  String? roleOf(String? userId) {
+    for (final participant in participants) {
+      if (participant.userId == userId && !participant.left) {
+        return participant.role;
+      }
+    }
+    return null;
+  }
 }
 
 class ChatMessage {
