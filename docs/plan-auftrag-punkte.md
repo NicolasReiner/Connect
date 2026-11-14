@@ -248,7 +248,7 @@ Alles liegt auf **einem** Feature-Branch `feat/chat-deal`. Die Migration `0002_p
 | Bestehende Pfade (Chat verlassen, Anfrage abbrechen/erledigen, Inaktivität, Konto-Löschung) | an Auftragsregeln angepasst |
 | Frontend: Banner, Angebots-Sheet, Bestätigungen, Punkte im Profil, `chat_screen.dart` aufgeteilt | umgesetzt |
 | Unit- und Widget-Tests Backend und Flutter | grün |
-| Repository-Tests gegen Postgres (`CONNECT_TEST_DATABASE_URL`) | geschrieben, laufen nur mit Test-Datenbank |
+| Repository-Tests gegen Postgres 16 (`CONNECT_TEST_DATABASE_URL`) | 14 Tests grün, Nebenläufigkeitstests 10× wiederholt |
 
 ## 10. Offene Entscheidungen (mit Empfehlung)
 
