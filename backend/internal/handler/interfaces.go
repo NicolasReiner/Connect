@@ -95,3 +95,8 @@ type PrivacyService interface {
 	Export(ctx context.Context, userID uuid.UUID) (domain.UserExport, error)
 	Delete(ctx context.Context, userID uuid.UUID) error
 }
+
+// PointsService is the virtual points use-case boundary.
+type PointsService interface {
+	Overview(ctx context.Context, userID uuid.UUID) (domain.PointsOverview, error)
+}

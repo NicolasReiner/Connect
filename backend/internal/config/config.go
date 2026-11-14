@@ -64,6 +64,18 @@ type Quotas struct {
 	AutoCompleteAfter        time.Duration
 }
 
+// Points configures the virtual points used to agree on a price in a chat.
+// Points are not money and can never be bought or paid out.
+type Points struct {
+	Enabled bool
+	// StartBalance is granted once, when a user's account is first opened.
+	StartBalance int
+	// MaxOffer caps a single price offer.
+	MaxOffer int
+	// HistoryLimit bounds the ledger entries returned with the balance.
+	HistoryLimit int
+}
+
 // Config is the validated, injected application configuration.
 type Config struct {
 	PlatformName             string
@@ -83,6 +95,7 @@ type Config struct {
 	Matching                 Matching
 	Embedding                Embedding
 	Quotas                   Quotas
+	Points                   Points
 	Messages                 map[string]string
 }
 
@@ -137,6 +150,12 @@ func Load() (*Config, error) {
 			MaxChatMembers:           envInt("MAX_CHAT_MEMBERS", 3),
 			AutoCompleteAfter:        envDuration("AUTO_COMPLETE_AFTER", 14*24*time.Hour),
 		},
+		Points: Points{
+			Enabled:      envBool("ENABLE_POINTS", true),
+			StartBalance: envInt("POINTS_START_BALANCE", 100),
+			MaxOffer:     envInt("POINTS_MAX_OFFER", 1000),
+			HistoryLimit: envInt("POINTS_HISTORY_LIMIT", 20),
+		},
 	}
 	port, err := envIntE("API_PORT", 8080)
 	if err != nil {
@@ -178,7 +197,23 @@ func (c *Config) validate() error {
 		c.Matching.SkillSimilarity < 0 || c.Matching.SkillSimilarity >= 1 {
 		return fmt.Errorf("config: MATCH_MIN_SIMILARITY and MATCH_SKILL_SIMILARITY must be in [0, 1)")
 	}
+	if err := c.Points.validate(); err != nil {
+		return err
+	}
 	return c.Embedding.validate()
+}
+
+func (p Points) validate() error {
+	if p.StartBalance < 0 {
+		return fmt.Errorf("config: POINTS_START_BALANCE must not be negative")
+	}
+	if p.MaxOffer < 1 {
+		return fmt.Errorf("config: POINTS_MAX_OFFER must be positive")
+	}
+	if p.HistoryLimit < 1 || p.HistoryLimit > 100 {
+		return fmt.Errorf("config: POINTS_HISTORY_LIMIT must be between 1 and 100")
+	}
+	return nil
 }
 
 func (e Embedding) validate() error {

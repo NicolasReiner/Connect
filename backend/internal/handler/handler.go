@@ -25,6 +25,7 @@ type Deps struct {
 	Chats         ChatService
 	Notifications NotificationService
 	Privacy       PrivacyService
+	Points        PointsService
 	Tokens        middleware.TokenVerifier
 	Logger        *slog.Logger
 }
@@ -41,6 +42,7 @@ type Handler struct {
 	chats         ChatService
 	notifications NotificationService
 	privacy       PrivacyService
+	points        PointsService
 	tokens        middleware.TokenVerifier
 	logger        *slog.Logger
 	hub           *chatHub
@@ -55,7 +57,7 @@ func New(deps Deps) *Handler {
 		cfg: deps.Config, auth: deps.Auth, profile: deps.Profile, consent: deps.Consent,
 		network: deps.Network, requests: deps.Requests, intros: deps.Intros,
 		chats: deps.Chats, notifications: deps.Notifications, privacy: deps.Privacy,
-		tokens: deps.Tokens, logger: deps.Logger, hub: newChatHub(),
+		points: deps.Points, tokens: deps.Tokens, logger: deps.Logger, hub: newChatHub(),
 	}
 }
 
@@ -85,6 +87,9 @@ func (h *Handler) Router() http.Handler {
 			r.Patch("/me", h.updateMe)
 			r.Delete("/me", h.deleteMe)
 			r.Get("/me/export", h.export)
+			if h.cfg.Points.Enabled {
+				r.Get("/me/points", h.getPoints)
+			}
 			r.Get("/me/profile", h.getProfile)
 			r.Put("/me/profile", h.putProfile)
 			r.Get("/me/skills", h.getSkills)

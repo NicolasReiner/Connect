@@ -24,6 +24,7 @@ import (
 	"github.com/NicolasReiner/Connect/backend/internal/service/matching"
 	"github.com/NicolasReiner/Connect/backend/internal/service/network"
 	"github.com/NicolasReiner/Connect/backend/internal/service/notification"
+	"github.com/NicolasReiner/Connect/backend/internal/service/points"
 	"github.com/NicolasReiner/Connect/backend/internal/service/privacy"
 	"github.com/NicolasReiner/Connect/backend/internal/service/profile"
 	"github.com/NicolasReiner/Connect/backend/internal/service/request"
@@ -101,12 +102,16 @@ func run() error {
 	})
 	notificationService := notification.NewService(db)
 	privacyService := privacy.NewService(db)
+	pointsService := points.NewService(db, points.Settings{
+		StartBalance: cfg.Points.StartBalance,
+		HistoryLimit: cfg.Points.HistoryLimit,
+	})
 
 	h := handler.New(handler.Deps{
 		Config: cfg, Auth: authService, Profile: profileService, Consent: consentService,
 		Network: networkService, Requests: requestService, Intros: introService,
 		Chats: chatService, Notifications: notificationService, Privacy: privacyService,
-		Tokens: tokens, Logger: logger,
+		Points: pointsService, Tokens: tokens, Logger: logger,
 	})
 
 	background := worker.New(introService, chatService, logger, cfg.WorkerInterval)
