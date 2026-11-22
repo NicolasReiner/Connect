@@ -58,12 +58,15 @@ class SpeechController extends Notifier<SpeechState> {
   /// Returns `false` when permission or the recognizer is unavailable; the
   /// state then carries a user readable error.
   Future<bool> start() async {
-    if (state.isListening) {
+    if (state.isListening || state.isBusy) {
       return false;
     }
-    state = state.copyWith(status: SpeechStatus.initializing, clearError: true);
+    state = const SpeechState(status: SpeechStatus.initializing);
     try {
-      final ready = await _speech.initialize(onError: _handleError);
+      final ready = await _speech.initialize(
+        onError: _handleError,
+        onStatus: _handleStatus,
+      );
       if (!ready) {
         _fail();
         return false;
@@ -80,17 +83,25 @@ class SpeechController extends Notifier<SpeechState> {
       _fail();
       return false;
     }
-    state = state.copyWith(status: SpeechStatus.listening);
+    state = state.copyWith(status: SpeechStatus.listening, clearError: true);
     return true;
   }
 
-  /// Ends the current session and discards a possibly unfinished transcript.
+  /// Ends the current session. The last transcript remains in the input field;
+  /// controller state is reset to idle.
   Future<void> stop() async {
-    if (state.status != SpeechStatus.listening) {
+    if (state.status != SpeechStatus.listening &&
+        state.status != SpeechStatus.initializing) {
       return;
     }
-    await _speech.stop();
-    state = const SpeechState();
+    try {
+      await _speech.stop();
+    } catch (_) {
+      // Best effort stop; we still reset UI state.
+    }
+    if (state.status != SpeechStatus.failed) {
+      state = const SpeechState();
+    }
   }
 
   void clear() {
@@ -102,7 +113,18 @@ class SpeechController extends Notifier<SpeechState> {
     listenMode: ListenMode.dictation,
     localeId: AppConfig.speechLocale,
     contextualPhrases: AppConfig.speechContextualPhrases,
+    pauseFor: const Duration(seconds: 30),
+    listenFor: const Duration(seconds: 60),
   );
+
+  void _handleStatus(String status) {
+    if (status == SpeechToText.doneStatus ||
+        status == SpeechToText.notListeningStatus) {
+      if (state.status == SpeechStatus.listening) {
+        state = const SpeechState();
+      }
+    }
+  }
 
   void _handleError(SpeechRecognitionError error) {
     _fail();
@@ -110,12 +132,16 @@ class SpeechController extends Notifier<SpeechState> {
 
   void _handleResult(SpeechRecognitionResult result) {
     final text = result.recognizedWords.trim();
-    if (text.isEmpty || !result.finalResult) {
+    if (text.isEmpty) {
       return;
     }
-    // A final result marks the end of the utterance; keep it as transcript.
-    state = SpeechState(status: SpeechStatus.idle, transcript: text);
-    unawaited(_speech.stop());
+    // Live update while the user holds the mic button; the widget merges this
+    // into the text field so speech is visible immediately.
+    state = state.copyWith(
+      status: SpeechStatus.listening,
+      transcript: text,
+      clearError: true,
+    );
   }
 
   void _fail() {

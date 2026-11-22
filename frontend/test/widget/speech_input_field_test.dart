@@ -49,48 +49,51 @@ void main() {
   testWidgets('renders the mic button for speech input', (tester) async {
     await pumpField(tester);
 
-    expect(find.byIcon(Icons.mic_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.mic_none), findsOneWidget);
     expect(find.byTooltip(AppConfig.actionVoiceInput), findsOneWidget);
   });
 
-  testWidgets('mic button starts and stops a listening session', (
-    tester,
-  ) async {
+  testWidgets('press and hold listens and release stops', (tester) async {
     await pumpField(tester);
 
-    await tester.tap(find.byTooltip(AppConfig.actionVoiceInput));
-    await tester.pumpAndSettle();
-
-    expect(find.byIcon(Icons.mic), findsOneWidget);
-    expect(find.byTooltip(AppConfig.actionStopListening), findsOneWidget);
-
-    await tester.tap(find.byTooltip(AppConfig.actionStopListening));
-    await tester.pumpAndSettle();
-
-    expect(find.byIcon(Icons.mic_outlined), findsOneWidget);
-  });
-
-  testWidgets('a final transcript is committed into the text field', (
-    tester,
-  ) async {
-    final controller = TextEditingController();
-    await pumpField(tester, controller: controller);
-
-    await tester.tap(find.byTooltip(AppConfig.actionVoiceInput));
+    final mic = find.byTooltip(AppConfig.actionVoiceInput);
+    final center = tester.getCenter(mic);
+    final gesture = await tester.startGesture(center);
     await tester.pumpAndSettle();
 
     expect(
       container.read(speechControllerProvider).status,
       SpeechStatus.listening,
     );
+    expect(find.byIcon(Icons.mic), findsOneWidget);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(container.read(speechControllerProvider).status, SpeechStatus.idle);
+    expect(find.byIcon(Icons.mic_none), findsOneWidget);
+  });
+
+  testWidgets('partial transcript is committed into the text field live', (
+    tester,
+  ) async {
+    final controller = TextEditingController(text: 'Hallo');
+    await pumpField(tester, controller: controller);
+
+    final mic = find.byTooltip(AppConfig.actionVoiceInput);
+    final gesture = await tester.startGesture(tester.getCenter(mic));
+    await tester.pumpAndSettle();
 
     speech.resultListener!(
       SpeechRecognitionResult([
-        SpeechRecognitionWords('Ich suche UI Design Feedback.', null, 0.9),
-      ], ResultType.finalResult.value),
+        SpeechRecognitionWords('Ich suche UI Design', null, 0.9),
+      ], ResultType.partial.value),
     );
-    await tester.pumpAndSettle();
+    await tester.pump();
 
-    expect(controller.text, 'Ich suche UI Design Feedback.');
+    expect(controller.text, 'Hallo Ich suche UI Design');
+
+    await gesture.up();
+    await tester.pumpAndSettle();
   });
 }

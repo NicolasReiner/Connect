@@ -5,11 +5,11 @@ import '../application/providers.dart';
 import '../application/speech_controller.dart';
 import '../core/config/app_config.dart';
 
-/// Text field with a microphone button that turns spoken words into text.
+/// Text field with a press-and-hold microphone button that turns spoken words
+/// into text.
 ///
-/// A finished dictation session commits its transcript into [controller]; the
-/// optional [onChanged] callback receives it so callers can react, for example
-/// to refresh a skill search.
+/// While the button is held, partial recognition results are merged into
+/// [controller] live, so speech appears in the corresponding input immediately.
 class SpeechInputField extends ConsumerStatefulWidget {
   const SpeechInputField({
     super.key,
@@ -35,16 +35,41 @@ class SpeechInputField extends ConsumerStatefulWidget {
 }
 
 class _SpeechInputFieldState extends ConsumerState<SpeechInputField> {
+  bool _pressed = false;
+  bool _restarting = false;
+  String _baseText = '';
+
   @override
   Widget build(BuildContext context) {
     final speech = ref.watch(speechControllerProvider);
     ref.listen<SpeechState>(speechControllerProvider, (previous, next) {
-      final transcript = next.transcript.trim();
-      if (transcript.isEmpty) {
+      if (next.status == SpeechStatus.failed && next.error != null) {
+        if (mounted) {
+          ScaffoldMessenger.maybeOf(context)
+            ?..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(next.error!)));
+        }
         return;
       }
-      _commit(transcript);
+      final transcript = next.transcript.trim();
+      if (transcript.isNotEmpty) {
+        _commit(transcript);
+      }
+      // If the platform ended recognition while the user is still holding the
+      // button, restart so recording continues for the full press duration.
+      if (_pressed &&
+          !_restarting &&
+          next.status == SpeechStatus.idle &&
+          next.error == null) {
+        _baseText = widget.controller.text;
+        _restarting = true;
+        ref.read(speechControllerProvider.notifier).start().whenComplete(() {
+          _restarting = false;
+        });
+      }
     });
+
+    final listening = speech.status == SpeechStatus.listening || _pressed;
     return TextField(
       controller: widget.controller,
       onChanged: widget.onChanged,
@@ -53,37 +78,55 @@ class _SpeechInputFieldState extends ConsumerState<SpeechInputField> {
       maxLength: widget.maxLength,
       textCapitalization: widget.textCapitalization,
       decoration: widget.decoration.copyWith(
-        suffixIcon: IconButton(
-          tooltip: speech.status == SpeechStatus.listening
+        suffixIcon: Tooltip(
+          message: listening
               ? AppConfig.actionStopListening
               : AppConfig.actionVoiceInput,
-          icon: Icon(
-            speech.status == SpeechStatus.listening
-                ? Icons.mic
-                : Icons.mic_outlined,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: widget.enabled ? (_) => _start() : null,
+            onTapUp: widget.enabled ? (_) => _stop() : null,
+            onTapCancel: widget.enabled ? _stop : null,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Icon(
+                listening ? Icons.mic : Icons.mic_none,
+                color: listening ? Theme.of(context).colorScheme.primary : null,
+              ),
+            ),
           ),
-          onPressed: _toggleListening,
         ),
       ),
     );
   }
 
   void _commit(String transcript) {
+    final base = _baseText.trimRight();
+    final text = base.isEmpty ? transcript : '$base $transcript';
     final controller = widget.controller;
     controller.value = controller.value.copyWith(
-      text: transcript,
-      selection: TextSelection.collapsed(offset: transcript.length),
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
-    widget.onChanged?.call(transcript);
+    widget.onChanged?.call(text);
   }
 
-  void _toggleListening() {
-    final speech = ref.read(speechControllerProvider);
-    final controller = ref.read(speechControllerProvider.notifier);
-    if (speech.isListening) {
-      controller.stop();
-    } else {
-      controller.start();
+  Future<void> _start() async {
+    if (_pressed) return;
+    _pressed = true;
+    _baseText = widget.controller.text;
+    setState(() {});
+    final started = await ref.read(speechControllerProvider.notifier).start();
+    if (!started && mounted) {
+      _pressed = false;
+      setState(() {});
     }
+  }
+
+  Future<void> _stop() async {
+    if (!_pressed) return;
+    _pressed = false;
+    setState(() {});
+    await ref.read(speechControllerProvider.notifier).stop();
   }
 }

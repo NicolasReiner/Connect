@@ -8,9 +8,11 @@ import 'package:connect/core/config/app_config.dart';
 
 import '../support/fakes.dart';
 
-SpeechRecognitionResult _finalResult(String words) => SpeechRecognitionResult([
-  SpeechRecognitionWords(words, null, 0.9),
-], ResultType.finalResult.value);
+SpeechRecognitionResult _result(String words, {bool finalResult = false}) =>
+    SpeechRecognitionResult([
+      SpeechRecognitionWords(words, null, 0.9),
+    ], finalResult ? ResultType.finalResult.value : ResultType.partial.value);
+
 void main() {
   late FakeSpeechToText speech;
 
@@ -63,24 +65,28 @@ void main() {
       },
     );
 
-    test(
-      'a final result commits the transcript and ends the session',
-      () async {
-        final owner = container();
-        addTearDown(owner.dispose);
+    test('partial and final results update transcript live', () async {
+      final owner = container();
+      addTearDown(owner.dispose);
 
-        final controller = owner.read(speechControllerProvider.notifier);
-        expect(await controller.start(), isTrue);
+      final controller = owner.read(speechControllerProvider.notifier);
+      expect(await controller.start(), isTrue);
 
-        speech.resultListener!(_finalResult('Ich suche UI Design Feedback.'));
-        await Future<void>.delayed(Duration.zero);
+      speech.resultListener!(_result('Ich suche'));
+      await Future<void>.delayed(Duration.zero);
+      expect(owner.read(speechControllerProvider).transcript, 'Ich suche');
+      expect(
+        owner.read(speechControllerProvider).status,
+        SpeechStatus.listening,
+      );
 
-        final state = owner.read(speechControllerProvider);
-        expect(state.status, SpeechStatus.idle);
-        expect(state.transcript, 'Ich suche UI Design Feedback.');
-        expect(speech.stopInvoked, isTrue);
-      },
-    );
+      speech.resultListener!(_result('Ich suche UI Design', finalResult: true));
+      await Future<void>.delayed(Duration.zero);
+
+      final state = owner.read(speechControllerProvider);
+      expect(state.status, SpeechStatus.listening);
+      expect(state.transcript, 'Ich suche UI Design');
+    });
 
     test('stop ends a listening session and resets the state', () async {
       final owner = container();
