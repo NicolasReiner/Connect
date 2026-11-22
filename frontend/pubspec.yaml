@@ -42,6 +42,7 @@ dependencies:
   intl: ^0.20.3
   flutter_localizations:
     sdk: flutter
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:

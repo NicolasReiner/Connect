@@ -64,6 +64,14 @@ void main() {
     expect(AppConfig.chatsEmpty, isNot(contains('dreiseitig')));
   });
 
+  test('speech to text settings live in the central config', () {
+    expect(AppConfig.actionVoiceInput, 'Spracheingabe');
+    expect(AppConfig.actionStopListening, 'Aufnahme beenden');
+    expect(AppConfig.speechLocale, 'de-DE');
+    expect(AppConfig.speechContextualPhrases, contains('UI Design'));
+    expect(AppConfig.errorSpeechUnavailable, contains('Spracherkennung'));
+  });
+
   test('formats dates and helper strings centrally', () {
     final date = DateTime(2026, 3, 5, 14, 7);
 

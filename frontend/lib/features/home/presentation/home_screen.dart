@@ -7,6 +7,7 @@ import '../../../core/config/app_config.dart';
 import '../../../data/api/api_client.dart';
 import '../../../data/dto/account_models.dart';
 import '../../../data/dto/request_models.dart';
+import '../../../shared/speech_input.dart';
 import '../../../shared/widgets.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -135,8 +136,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               _communityId ??
                               (items.isEmpty ? null : items.first.id),
                           submitting: _submitting,
-                          consentGranted:
-                              consents.value?.hasRequired ?? false,
+                          consentGranted: consents.value?.hasRequired ?? false,
                           onCommunityChanged: (value) =>
                               setState(() => _communityId = value),
                           onSubmit: () => _submit(items),
@@ -258,7 +258,7 @@ class _RequestComposer extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          SpeechInputField(
             controller: text,
             maxLines: 4,
             maxLength: AppConfig.maxRequestLength,
