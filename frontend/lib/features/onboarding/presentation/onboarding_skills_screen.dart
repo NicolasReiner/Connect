@@ -8,6 +8,7 @@ import '../../../data/api/api_client.dart';
 import '../../../data/dto/account_models.dart';
 import '../../../data/repositories/profile_repository.dart';
 import '../../../shared/onboarding_scaffold.dart';
+import '../../../shared/speech_input.dart';
 import '../../../shared/widgets.dart';
 
 class OnboardingSkillsScreen extends ConsumerWidget {
@@ -136,7 +137,7 @@ class _SkillsFormState extends ConsumerState<_SkillsForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextField(
+              SpeechInputField(
                 controller: _search,
                 decoration: const InputDecoration(
                   labelText: AppConfig.skillSearchHint,

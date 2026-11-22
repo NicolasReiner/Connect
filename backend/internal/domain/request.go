@@ -118,6 +118,10 @@ type RequestDetail struct {
 	Target        *UserSummary
 	MatchedSkills []string
 	ChatID        *uuid.UUID
+	// Clarification carries the system question asked when keyword
+	// identification could not map the request text onto any known skill,
+	// for example vague speech input. Empty when the request could be matched.
+	Clarification string
 }
 
 // RequestListItem is a compact list entry.

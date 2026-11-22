@@ -38,6 +38,7 @@ class RequestDetail {
     this.introStatus,
     this.chatId,
     this.expiresAt,
+    this.clarification,
   });
 
   factory RequestDetail.fromJson(Map<String, dynamic> json) => RequestDetail(
@@ -45,6 +46,7 @@ class RequestDetail {
     status: jsonString(json['status']),
     text: jsonString(json['text']),
     matchedSkills: jsonStrings(json['matched_skills']),
+    clarification: jsonStringOrNull(json['clarification']),
     mutualContact: json['mutual_contact'] is Map
         ? Person.fromJson(jsonMap(json['mutual_contact']))
         : null,
@@ -62,6 +64,7 @@ class RequestDetail {
   final String status;
   final String text;
   final List<String> matchedSkills;
+  final String? clarification;
   final Person? mutualContact;
   final Person? target;
   final String? introStatus;

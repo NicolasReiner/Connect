@@ -4,6 +4,7 @@ package request
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -153,7 +154,17 @@ func (s *Service) Create(ctx context.Context, requesterID uuid.UUID, input Creat
 		return domain.RequestDetail{}, err
 	}
 	s.audit(ctx, requesterID, "request.created", request.ID, map[string]string{"status": string(request.Status)})
-	return s.detail(ctx, request)
+	detail, err := s.detail(ctx, request)
+	if err != nil {
+		return domain.RequestDetail{}, err
+	}
+	if match == nil {
+		// Keyword identification could not map the (e.g. speech recognized) text
+		// onto any known skill. Instead of silently ending the attempt, ask the
+		// requester for a more precise competency.
+		detail.Clarification = s.clarifyRequest(text)
+	}
+	return detail, nil
 }
 
 // List returns the caller's requests.
@@ -306,6 +317,17 @@ func revealsTarget(status domain.RequestStatus) bool {
 		return true
 	}
 	return false
+}
+
+// clarifyRequest builds the system question for requests whose text could not
+// be mapped onto any known skill by keyword identification, for example vague
+// speech input. The requester can then refine the request via a rematch.
+func (s *Service) clarifyRequest(text string) string {
+	return fmt.Sprintf(
+		"Wir konnten aus deinem Anliegen keine passenden Kompetenzen ablegen. "+
+			"Was genau suchst du – zum Beispiel UI Design, Backend oder Finanzen? Dein Satz: %s",
+		text,
+	)
 }
 
 func (s *Service) validateText(raw string) (string, error) {

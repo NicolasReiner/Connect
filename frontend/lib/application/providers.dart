@@ -18,6 +18,7 @@ import '../../data/repositories/privacy_repository.dart';
 import '../../data/repositories/profile_repository.dart';
 import '../../data/repositories/request_repository.dart';
 import 'session_controller.dart';
+import 'speech_controller.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) {
   return SecureTokenStorage();
@@ -194,6 +195,9 @@ final unreadNotificationsProvider = FutureProvider<int>((ref) async {
   final page = await ref.watch(notificationsProvider.future);
   return page.unread;
 });
+
+final speechControllerProvider =
+    NotifierProvider<SpeechController, SpeechState>(SpeechController.new);
 
 final currentUserProvider = Provider<User?>((ref) {
   return ref.watch(sessionProvider).user;

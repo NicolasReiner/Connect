@@ -281,6 +281,25 @@ abstract final class AppConfig {
   static const skillsSaved = 'Deine Skills wurden gespeichert.';
   static const skillsRequired = 'Bitte füge mindestens einen Skill hinzu.';
 
+  // Speech to text (Spracheingabe) for free text inputs such as the warm
+  // intro request or the own skills search.
+  static const actionVoiceInput = 'Spracheingabe';
+  static const actionStopListening = 'Aufnahme beenden';
+  static const speechLocale = 'de-DE';
+  static const speechContextualPhrases = <String>[
+    'UI Design',
+    'Product Management',
+    'Finanzierung',
+    'Gründung',
+    'UX',
+    'Figma',
+    'React',
+    'Backend',
+    'Marketing',
+  ];
+  static const errorSpeechUnavailable =
+      'Die Spracherkennung ist derzeit nicht verfügbar. Bitte gib deinen Text ein.';
+
   static const consentRequiredBadge = 'Erforderlich';
   static const consentOptionalBadge = 'Optional';
   static const consentActive = 'Aktiv';

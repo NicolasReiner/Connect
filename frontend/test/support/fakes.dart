@@ -5,6 +5,7 @@ import 'package:connect/data/dto/request_models.dart';
 import 'package:connect/data/repositories/auth_repository.dart';
 import 'package:connect/data/repositories/consent_repository.dart';
 import 'package:connect/data/repositories/intro_repository.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 final demoUser = User(
   id: 'user-1',
@@ -163,6 +164,56 @@ class FakeConsentRepository implements ConsentRepository {
 
   @override
   Future<ConsentOverview> status() async => overview;
+}
+
+class FakeSpeechToText extends SpeechToText {
+  FakeSpeechToText() : super.withMethodChannel();
+
+  bool initializeResult = true;
+  bool listenResult = true;
+  bool stopInvoked = false;
+  SpeechResultListener? resultListener;
+
+  @override
+  Future<bool> initialize({
+    SpeechErrorListener? onError,
+    SpeechStatusListener? onStatus,
+    dynamic debugLogging = false,
+    Duration finalTimeout = SpeechToText.defaultFinalTimeout,
+    List<SpeechConfigOption>? options,
+  }) async {
+    return initializeResult;
+  }
+
+  @override
+  Future listen({
+    SpeechResultListener? onResult,
+    @Deprecated('Use SpeechListenOptions.listenFor instead')
+    Duration? listenFor,
+    @Deprecated('Use SpeechListenOptions.pauseFor instead') Duration? pauseFor,
+    @Deprecated('Use SpeechListenOptions.localeId instead') String? localeId,
+    SpeechSoundLevelChange? onSoundLevelChange,
+    @Deprecated('Use SpeechListenOptions.cancelOnError instead')
+    cancelOnError = false,
+    @Deprecated('Use SpeechListenOptions.partialResults instead')
+    partialResults = true,
+    @Deprecated('Use SpeechListenOptions.onDevice instead') onDevice = false,
+    @Deprecated('Use SpeechListenOptions.listenMode instead')
+    ListenMode listenMode = ListenMode.confirmation,
+    @Deprecated('Use SpeechListenOptions.sampleRate instead') sampleRate = 0,
+    SpeechListenOptions? listenOptions,
+  }) async {
+    resultListener = onResult;
+    return listenResult;
+  }
+
+  @override
+  Future<void> stop() async {
+    stopInvoked = true;
+  }
+
+  @override
+  Future<void> cancel() async {}
 }
 
 class FakeIntroRepository implements IntroRepository {

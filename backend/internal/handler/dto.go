@@ -88,6 +88,7 @@ type requestDTO struct {
 	Status        domain.RequestStatus `json:"status"`
 	Text          string               `json:"text"`
 	MatchedSkills []string             `json:"matched_skills"`
+	Clarification string               `json:"clarification,omitempty"`
 	MutualContact *personDTO           `json:"mutual_contact,omitempty"`
 	Target        *personDTO           `json:"target,omitempty"`
 	IntroStatus   *domain.IntroStatus  `json:"intro_status,omitempty"`
@@ -278,6 +279,7 @@ func toRequestDTO(detail domain.RequestDetail) requestDTO {
 	response := requestDTO{
 		ID: detail.Request.ID, Status: detail.Request.Status, Text: detail.Request.Text,
 		MatchedSkills: nonNilStrings(detail.MatchedSkills),
+		Clarification: detail.Clarification,
 		ExpiresAt:     detail.Request.ExpiresAt, CreatedAt: detail.Request.CreatedAt,
 		Attempts: detail.Request.Attempts, ChatID: detail.ChatID,
 	}
