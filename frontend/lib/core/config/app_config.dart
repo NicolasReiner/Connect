@@ -19,6 +19,11 @@ abstract final class AppConfig {
   );
   static const enablePayments = false;
   static const enableWebSockets = true;
+
+  /// Virtual points for agreeing on a price in a chat. Points are not money.
+  static const enablePoints = true;
+  static const maxOffer = 1000;
+  static const maxOfferNoteLength = 280;
   static const demoInviteCode = String.fromEnvironment(
     'CONNECT_DEMO_INVITE',
     defaultValue: 'CONNECT-DEMO',
@@ -483,6 +488,73 @@ abstract final class AppConfig {
   static const chatLeaveAction = 'Chat verlassen';
   static const chatYou = 'Du';
 
+  // Deals in chats (virtual points).
+  static const pointsUnit = 'Punkte';
+  static const pointsTitle = 'Punkte';
+  static const pointsAvailable = 'Verfügbar';
+  static const pointsReserved = 'Reserviert';
+  static const pointsExplainer =
+      'Punkte sind virtuell und kein Geld. Mit ihnen vereinbart ihr im Chat einen Preis für Hilfe.';
+  static const dealNone = 'Noch kein Preis vereinbart.';
+  static const dealOwnOffer = 'Dein Angebot wartet auf Antwort';
+  static const dealIncomingOffer = 'Neues Angebot';
+  static const dealAcceptedLabel =
+      'Auftrag angenommen — Punkte sind reserviert';
+  static const dealDeclinedLabel = 'Angebot abgelehnt';
+  static const dealWithdrawnLabel = 'Angebot zurückgezogen';
+  static const dealCompletedLabel = 'Auftrag abgeschlossen';
+  static const dealCancelledLabel = 'Auftrag abgelehnt';
+  static const actionOffer = 'Preis vorschlagen';
+  static const actionCounterOffer = 'Gegenangebot';
+  static const actionAcceptOffer = 'Annehmen';
+  static const actionDeclineOffer = 'Angebot ablehnen';
+  static const actionWithdrawOffer = 'Zurückziehen';
+  static const actionCompleteJob = 'Auftrag abschließen';
+  static const actionDeclineJob = 'Auftrag ablehnen';
+  static const offerAmountLabel = 'Punkte';
+  static const offerNoteLabel = 'Notiz (optional)';
+  static const offerSubmit = 'Angebot senden';
+  static const offerAmountInvalid =
+      'Bitte gib eine ganze Zahl von 1 bis $maxOffer ein.';
+  static const offerNoteTooLong =
+      'Die Notiz darf höchstens $maxOfferNoteLength Zeichen haben.';
+  static const completeJobConfirm =
+      'Die reservierten Punkte gehen an dein Gegenüber und der Chat wird geschlossen.';
+  static const completeChatConfirm =
+      'Es gibt keinen angenommenen Auftrag, daher werden keine Punkte übertragen. Der Chat wird geschlossen.';
+  static const declineJobConfirm =
+      'Der Chat wird geschlossen. Reservierte Punkte gehen an die anfragende Person zurück.';
+  static const insufficientPointsError = 'Dafür reichen die Punkte nicht aus.';
+  static const dealInProgressError =
+      'Es läuft ein angenommener Auftrag. Schließe ihn im Chat ab oder lass ihn vom Gegenüber ablehnen.';
+  static const offerNotOpenError = 'Dieses Angebot ist nicht mehr offen.';
+  static const notificationDealOffered = 'Neues Preisangebot';
+  static const notificationDealAccepted = 'Angebot angenommen';
+  static const notificationDealDeclined = 'Angebot abgelehnt';
+  static const notificationDealCompleted = 'Auftrag abgeschlossen';
+
+  static String pointsAmount(int amount) => '$amount $pointsUnit';
+
+  static String pointsShortfall(int balance) =>
+      'Du hast nur ${pointsAmount(balance)}.';
+
+  static String dealStatusLabel(String status) {
+    switch (status) {
+      case 'ACCEPTED':
+        return dealAcceptedLabel;
+      case 'DECLINED':
+        return dealDeclinedLabel;
+      case 'WITHDRAWN':
+        return dealWithdrawnLabel;
+      case 'COMPLETED':
+        return dealCompletedLabel;
+      case 'CANCELLED':
+        return dealCancelledLabel;
+      default:
+        return dealIncomingOffer;
+    }
+  }
+
   static const notificationsTitle = 'Mitteilungen';
   static const notificationsEmpty = 'Keine Mitteilungen vorhanden.';
   static const notificationsUnread = 'ungelesen';
@@ -600,6 +672,12 @@ abstract final class AppConfig {
         return alreadyConnectedError;
       case 'BLOCKED':
         return blockedError;
+      case 'INSUFFICIENT_POINTS':
+        return insufficientPointsError;
+      case 'DEAL_IN_PROGRESS':
+        return dealInProgressError;
+      case 'OFFER_NOT_OPEN':
+        return offerNotOpenError;
       default:
         return fallback?.trim().isNotEmpty == true ? fallback! : errorGeneric;
     }
@@ -708,6 +786,14 @@ abstract final class AppConfig {
         return notificationChatClosed;
       case 'consent_revoked':
         return notificationConsentRevoked;
+      case 'deal_offered':
+        return notificationDealOffered;
+      case 'deal_accepted':
+        return notificationDealAccepted;
+      case 'deal_declined':
+        return notificationDealDeclined;
+      case 'deal_completed':
+        return notificationDealCompleted;
       default:
         return type;
     }

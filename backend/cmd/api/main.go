@@ -21,10 +21,12 @@ import (
 	"github.com/NicolasReiner/Connect/backend/internal/service/auth"
 	"github.com/NicolasReiner/Connect/backend/internal/service/chat"
 	"github.com/NicolasReiner/Connect/backend/internal/service/consent"
+	"github.com/NicolasReiner/Connect/backend/internal/service/deal"
 	"github.com/NicolasReiner/Connect/backend/internal/service/intro"
 	"github.com/NicolasReiner/Connect/backend/internal/service/matching"
 	"github.com/NicolasReiner/Connect/backend/internal/service/network"
 	"github.com/NicolasReiner/Connect/backend/internal/service/notification"
+	"github.com/NicolasReiner/Connect/backend/internal/service/points"
 	"github.com/NicolasReiner/Connect/backend/internal/service/privacy"
 	"github.com/NicolasReiner/Connect/backend/internal/service/profile"
 	"github.com/NicolasReiner/Connect/backend/internal/service/request"
@@ -102,6 +104,23 @@ func run() error {
 	})
 	notificationService := notification.NewService(db)
 	privacyService := privacy.NewService(db)
+	pointsService := points.NewService(db, points.Settings{
+		StartBalance: cfg.Points.StartBalance,
+		HistoryLimit: cfg.Points.HistoryLimit,
+	})
+
+	m := cfg.Messages
+	dealService := deal.NewService(db, deal.Settings{
+		MaxOffer: cfg.Points.MaxOffer, MaxNoteLength: cfg.Points.MaxNoteLength,
+		StartBalance: cfg.Points.StartBalance,
+		Templates: deal.Templates{
+			Offered: m["DEAL_OFFERED_MESSAGE"], Accepted: m["DEAL_ACCEPTED_MESSAGE"],
+			Declined: m["DEAL_DECLINED_MESSAGE"], Withdrawn: m["DEAL_WITHDRAWN_MESSAGE"],
+			Completed: m["DEAL_COMPLETED_MESSAGE"], ChatCompleted: m["CHAT_COMPLETED_MESSAGE"],
+			JobDeclined: m["JOB_DECLINED_MESSAGE"],
+		},
+	})
+
 	adminService := adminservice.NewService(db)
 	adminHandler := handler.NewAdminHandler(handler.AdminDeps{
 		Config: cfg, Auth: authService, Service: adminService, Logger: logger,
@@ -111,7 +130,7 @@ func run() error {
 		Config: cfg, Auth: authService, Profile: profileService, Consent: consentService,
 		Network: networkService, Requests: requestService, Intros: introService,
 		Chats: chatService, Notifications: notificationService, Privacy: privacyService,
-		Tokens: tokens, Admin: adminHandler, Logger: logger,
+		Points: pointsService, Deals: dealService, Tokens: tokens, Admin: adminHandler, Logger: logger,
 	})
 
 	background := worker.New(introService, chatService, logger, cfg.WorkerInterval)

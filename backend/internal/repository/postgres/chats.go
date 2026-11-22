@@ -113,6 +113,9 @@ func (db *DB) GetChatDetail(ctx context.Context, chatID, userID uuid.UUID, now t
 		return detail, err
 	}
 	detail.Participants = participants[chatID]
+	if detail.Deal, err = db.latestDeal(ctx, chatID); err != nil {
+		return detail, err
+	}
 	if _, err := db.pool.Exec(ctx, `UPDATE chat_members SET last_read_at = $3
 		WHERE chat_id = $1 AND user_id = $2`, chatID, userID, now); err != nil {
 		return detail, mapError(err)
@@ -188,10 +191,15 @@ func (db *DB) LeaveChat(ctx context.Context, chatID, userID uuid.UUID, now time.
 		var chatStatus domain.ChatStatus
 		err := tx.QueryRow(ctx, `SELECT cm.role, c.status FROM chat_members cm
 			JOIN chats c ON c.id = cm.chat_id
-			WHERE cm.chat_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL FOR UPDATE OF cm`,
+			WHERE cm.chat_id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL FOR UPDATE OF cm, c`,
 			chatID, userID).Scan(&role, &chatStatus)
 		if err != nil {
 			return db.chatError(ctx, chatID, userID, err)
+		}
+		if chatStatus == domain.ChatActive {
+			if err := settleDealOnLeave(ctx, tx, chatID, role, now); err != nil {
+				return err
+			}
 		}
 		if _, err := tx.Exec(ctx, `UPDATE chat_members SET left_at = $3
 			WHERE chat_id = $1 AND user_id = $2`, chatID, userID, now); err != nil {
@@ -229,8 +237,13 @@ func (db *DB) LeaveChat(ctx context.Context, chatID, userID uuid.UUID, now time.
 func (db *DB) CompleteInactiveChats(ctx context.Context, cutoff, now time.Time) (int, error) {
 	var count int
 	err := db.withTx(ctx, func(tx pgx.Tx) error {
+		// Chats with an open offer or accepted deal stay open, so that
+		// reserved points are never settled without a decision.
 		rows, err := tx.Query(ctx, `UPDATE chats SET status = 'completed', closed_at = $2
-			WHERE status = 'active' AND last_activity_at < $1 RETURNING id`, cutoff, now)
+			WHERE status = 'active' AND last_activity_at < $1
+			  AND NOT EXISTS (SELECT 1 FROM chat_deals d WHERE d.chat_id = chats.id
+			                  AND d.status IN ('OFFERED', 'ACCEPTED'))
+			RETURNING id`, cutoff, now)
 		if err != nil {
 			return err
 		}
@@ -259,35 +272,4 @@ func (db *DB) CompleteInactiveChats(ctx context.Context, cutoff, now time.Time) 
 		return nil
 	})
 	return count, mapError(err)
-}
-
-func (db *DB) requireMember(ctx context.Context, chatID, userID uuid.UUID) error {
-	var exists bool
-	err := db.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM chat_members
-		WHERE chat_id = $1 AND user_id = $2 AND left_at IS NULL)`, chatID, userID).Scan(&exists)
-	if err != nil {
-		return mapError(err)
-	}
-	if !exists {
-		return domain.NewError(domain.CodeForbidden)
-	}
-	return nil
-}
-
-func (db *DB) chatError(ctx context.Context, chatID, userID uuid.UUID, cause error) error {
-	if cause != pgx.ErrNoRows {
-		return mapError(cause)
-	}
-	var exists bool
-	if err := db.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM chats WHERE id = $1)`,
-		chatID).Scan(&exists); err != nil {
-		return mapError(err)
-	}
-	if !exists {
-		return domain.NewError(domain.CodeNotFound)
-	}
-	if err := db.requireMember(ctx, chatID, userID); err != nil {
-		return err
-	}
-	return domain.NewError(domain.CodeChatClosed)
 }

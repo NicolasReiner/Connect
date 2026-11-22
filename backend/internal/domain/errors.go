@@ -34,6 +34,12 @@ const (
 	CodeCommunitySmall   ErrorCode = "COMMUNITY_TOO_SMALL"
 	CodeSelfAction       ErrorCode = "SELF_ACTION_NOT_ALLOWED"
 	CodeInternal         ErrorCode = "INTERNAL"
+	// CodeInsufficientPoints means the payer cannot cover an offer.
+	CodeInsufficientPoints ErrorCode = "INSUFFICIENT_POINTS"
+	// CodeDealInProgress blocks actions that would strand reserved points.
+	CodeDealInProgress ErrorCode = "DEAL_IN_PROGRESS"
+	// CodeOfferNotOpen means the offer was already decided or replaced.
+	CodeOfferNotOpen ErrorCode = "OFFER_NOT_OPEN"
 )
 
 // AppError carries an API error code and an optional wrapped cause. Messages

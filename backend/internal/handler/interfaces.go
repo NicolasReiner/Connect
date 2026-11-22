@@ -95,3 +95,16 @@ type PrivacyService interface {
 	Export(ctx context.Context, userID uuid.UUID) (domain.UserExport, error)
 	Delete(ctx context.Context, userID uuid.UUID) error
 }
+
+// PointsService is the virtual points use-case boundary.
+type PointsService interface {
+	Overview(ctx context.Context, userID uuid.UUID) (domain.PointsOverview, error)
+}
+
+// DealService is the chat deal use-case boundary.
+type DealService interface {
+	Offer(ctx context.Context, actorID, chatID uuid.UUID, amount int, note string) (domain.DealEvent, error)
+	Decide(ctx context.Context, actorID, dealID uuid.UUID, decision domain.OfferDecision) (domain.DealEvent, error)
+	Complete(ctx context.Context, actorID, chatID uuid.UUID) (domain.DealEvent, error)
+	DeclineJob(ctx context.Context, actorID, chatID uuid.UUID) (domain.DealEvent, error)
+}

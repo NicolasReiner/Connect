@@ -116,6 +116,20 @@ die Oberfläche meiner App schöner und benutzerfreundlicher zu gestalten?"*.
 The request never says "UI-Design", yet the matcher proposes a designer with
 Mia as the mutual contact; log in as Mia to approve the intro.
 
+### Scenario: agree on a price in a chat
+
+After `demo.sql`, this adds a freshly opened chat between Alex (requester)
+and Sam (target) with no offer yet; both start with 100 points. Run it again
+to reset the scenario:
+
+```bash
+docker exec -i connect-postgres psql -U connect -d connect < backend/seed/deal_scenario.sql
+```
+
+Log in as `alex@demo.connect` and `sam@demo.connect` in two separate browser
+sessions (e.g. a normal and a private window, or the web build served on two
+ports) to play both sides.
+
 ## 6. Start the app
 
 ### In the browser (quickest)

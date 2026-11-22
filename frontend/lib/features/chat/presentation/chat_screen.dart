@@ -9,6 +9,10 @@ import '../../../core/config/app_config.dart';
 import '../../../data/api/api_client.dart';
 import '../../../data/dto/chat_models.dart';
 import '../../../shared/widgets.dart';
+import '../application/deal_controller.dart';
+import 'widgets/chat_widgets.dart';
+import 'widgets/deal_actions.dart';
+import 'widgets/deal_banner.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.chatId});
@@ -24,6 +28,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final List<ChatMessage> _live = [];
   Timer? _poll;
   bool _sending = false;
+  bool _dealBusy = false;
 
   @override
   void initState() {
@@ -78,14 +83,50 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
+  Future<void> _onDealAction(ChatDetail chat, DealAction action) async {
+    setState(() => _dealBusy = true);
+    try {
+      await runDealAction(
+        context,
+        ref,
+        chat: chat,
+        action: action,
+        userId: ref.read(currentUserProvider)?.id,
+        balance: ref.read(pointsProvider).value?.balance,
+      );
+    } finally {
+      if (mounted) setState(() => _dealBusy = false);
+    }
+  }
+
+  /// System messages announce deal changes made by the other member, so the
+  /// deal shown in the banner and the own balance are reloaded.
+  void _refreshDealOn(ChatMessage message) {
+    if (!message.isSystem) return;
+    ref.invalidate(chatDetailProvider(widget.chatId));
+    if (AppConfig.enablePoints) ref.invalidate(pointsProvider);
+  }
+
   @override
   Widget build(BuildContext context) {
     ref.listen(chatLiveMessagesProvider(widget.chatId), (previous, next) {
       final message = next.value;
       if (message != null && !_live.any((item) => item.id == message.id)) {
         setState(() => _live.add(message));
+        _refreshDealOn(message);
       }
     });
+    ref.listen(chatMessagesProvider(widget.chatId), (previous, next) {
+      final before = previous?.value?.where((m) => m.isSystem).length;
+      final after = next.value?.where((m) => m.isSystem).length;
+      if (before != null && after != null && after > before) {
+        ref.invalidate(chatDetailProvider(widget.chatId));
+        if (AppConfig.enablePoints) ref.invalidate(pointsProvider);
+      }
+    });
+    final balance = AppConfig.enablePoints
+        ? ref.watch(pointsProvider).value?.balance
+        : null;
     final detail = ref.watch(chatDetailProvider(widget.chatId));
     final messages = ref.watch(chatMessagesProvider(widget.chatId));
     final userId = ref.watch(currentUserProvider)?.id;
@@ -111,7 +152,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         onRetry: () => ref.invalidate(chatDetailProvider(widget.chatId)),
         builder: (chat) => Column(
           children: [
-            _ChatHeader(chat: chat),
+            ChatHeader(chat: chat),
+            if (AppConfig.enablePoints)
+              DealBanner(
+                chat: chat,
+                userId: userId,
+                balance: balance,
+                busy: _dealBusy,
+                onAction: (action) => _onDealAction(chat, action),
+              ),
             if (!chat.isActive)
               Container(
                 width: double.infinity,
@@ -148,7 +197,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     reverse: true,
                     padding: const EdgeInsets.all(AppConfig.spaceMd),
                     itemCount: merged.length,
-                    itemBuilder: (context, index) => _MessageBubble(
+                    itemBuilder: (context, index) => MessageBubble(
                       message: merged[index],
                       mine: merged[index].senderId == userId,
                       senderName: _senderName(chat, merged[index]),
@@ -158,7 +207,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               ),
             ),
             if (chat.isActive)
-              _Composer(
+              ChatComposer(
                 controller: _composer,
                 sending: _sending,
                 onSend: _send,
@@ -177,164 +226,5 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
     }
     return null;
-  }
-}
-
-class _ChatHeader extends StatelessWidget {
-  const _ChatHeader({required this.chat});
-
-  final ChatDetail chat;
-
-  @override
-  Widget build(BuildContext context) {
-    final names = chat.participants
-        .where((participant) => !participant.left)
-        .map((participant) => participant.displayName)
-        .join(AppConfig.listSeparator);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppConfig.spaceMd),
-      color: Theme.of(context).colorScheme.surface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(names, style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: AppConfig.spaceXs),
-          Text(
-            '${AppConfig.chatRequestContext}: ${chat.requestText}',
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({
-    required this.message,
-    required this.mine,
-    this.senderName,
-  });
-
-  final ChatMessage message;
-  final bool mine;
-  final String? senderName;
-
-  @override
-  Widget build(BuildContext context) {
-    if (message.isSystem) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppConfig.spaceSm),
-        child: Column(
-          children: [
-            Text(
-              AppConfig.chatSystemMessage,
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-            const SizedBox(height: AppConfig.spaceXs),
-            Container(
-              padding: const EdgeInsets.all(AppConfig.spaceMd),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(AppConfig.radiusMd),
-              ),
-              child: Text(
-                message.body,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 420),
-        margin: const EdgeInsets.only(bottom: AppConfig.spaceSm),
-        padding: const EdgeInsets.all(AppConfig.spaceMd),
-        decoration: BoxDecoration(
-          color: mine ? AppConfig.ownBubble : AppConfig.otherBubble,
-          borderRadius: BorderRadius.circular(AppConfig.radiusMd),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (!mine && senderName != null) ...[
-              Text(senderName!, style: Theme.of(context).textTheme.labelSmall),
-              const SizedBox(height: AppConfig.spaceXs),
-            ],
-            Text(message.body),
-            const SizedBox(height: AppConfig.spaceXs),
-            Text(
-              AppConfig.formatTime(message.createdAt),
-              style: Theme.of(context).textTheme.labelSmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Composer extends StatelessWidget {
-  const _Composer({
-    required this.controller,
-    required this.sending,
-    required this.onSend,
-  });
-
-  final TextEditingController controller;
-  final bool sending;
-  final VoidCallback onSend;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.all(AppConfig.spaceSm),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          border: Border(
-            top: BorderSide(color: Theme.of(context).dividerColor),
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                minLines: 1,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(
-                  hintText: AppConfig.chatComposerHint,
-                  border: InputBorder.none,
-                  filled: false,
-                ),
-                onSubmitted: (_) => onSend(),
-              ),
-            ),
-            IconButton.filled(
-              tooltip: AppConfig.actionSend,
-              onPressed: sending ? null : onSend,
-              icon: sending
-                  ? const SizedBox(
-                      width: AppConfig.iconSm,
-                      height: AppConfig.iconSm,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.send),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

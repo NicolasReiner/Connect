@@ -48,7 +48,10 @@ func TestLoadDefaultsAndMessages(t *testing.T) {
 		cfg.AdminCookiePath != "/" || !cfg.AdminCookieSecure {
 		t.Errorf("unexpected admin defaults: %+v", cfg)
 	}
-	for _, code := range []string{"CONSENT_REQUIRED", "NO_MATCH", "INTRO_EXPIRED", "CHAT_SYSTEM_MESSAGE"} {
+	for _, code := range []string{"CONSENT_REQUIRED", "NO_MATCH", "INTRO_EXPIRED", "CHAT_SYSTEM_MESSAGE",
+		"INSUFFICIENT_POINTS", "DEAL_IN_PROGRESS", "OFFER_NOT_OPEN", "DEAL_OFFERED_MESSAGE",
+		"DEAL_ACCEPTED_MESSAGE", "DEAL_DECLINED_MESSAGE", "DEAL_WITHDRAWN_MESSAGE",
+		"DEAL_COMPLETED_MESSAGE", "CHAT_COMPLETED_MESSAGE", "JOB_DECLINED_MESSAGE"} {
 		if cfg.Messages[code] == "" {
 			t.Errorf("message %q is empty", code)
 		}
@@ -203,5 +206,60 @@ func TestLoadParsesOverrides(t *testing.T) {
 	}
 	if cfg.Matching.MaxAttempts != 4 || cfg.Quotas.OpenRequestsPerRequester != 7 {
 		t.Errorf("unexpected numeric overrides: %+v %+v", cfg.Matching, cfg.Quotas)
+	}
+}
+
+func TestLoadPointsDefaults(t *testing.T) {
+	setRequired(t)
+	for _, key := range []string{"ENABLE_POINTS", "POINTS_START_BALANCE", "POINTS_MAX_OFFER", "POINTS_HISTORY_LIMIT", "POINTS_MAX_NOTE_LENGTH"} {
+		t.Setenv(key, "")
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	want := Points{Enabled: true, StartBalance: 100, MaxOffer: 1000, HistoryLimit: 20, MaxNoteLength: 280}
+	if cfg.Points != want {
+		t.Errorf("Points = %+v, want %+v", cfg.Points, want)
+	}
+}
+
+func TestLoadParsesPointsOverrides(t *testing.T) {
+	setRequired(t)
+	t.Setenv("ENABLE_POINTS", "false")
+	t.Setenv("POINTS_START_BALANCE", "0")
+	t.Setenv("POINTS_MAX_OFFER", "50")
+	t.Setenv("POINTS_HISTORY_LIMIT", "5")
+	t.Setenv("POINTS_MAX_NOTE_LENGTH", "80")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	want := Points{Enabled: false, StartBalance: 0, MaxOffer: 50, HistoryLimit: 5, MaxNoteLength: 80}
+	if cfg.Points != want {
+		t.Errorf("Points = %+v, want %+v", cfg.Points, want)
+	}
+}
+
+func TestLoadValidatesPoints(t *testing.T) {
+	tests := []struct {
+		name  string
+		key   string
+		value string
+	}{
+		{name: "negative start balance", key: "POINTS_START_BALANCE", value: "-1"},
+		{name: "zero max offer", key: "POINTS_MAX_OFFER", value: "0"},
+		{name: "zero history limit", key: "POINTS_HISTORY_LIMIT", value: "0"},
+		{name: "history limit above 100", key: "POINTS_HISTORY_LIMIT", value: "101"},
+		{name: "zero note length", key: "POINTS_MAX_NOTE_LENGTH", value: "0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequired(t)
+			t.Setenv(tt.key, tt.value)
+			if _, err := Load(); err == nil || !strings.Contains(err.Error(), tt.key) {
+				t.Fatalf("Load() error = %v, want %s validation error", err, tt.key)
+			}
+		})
 	}
 }
