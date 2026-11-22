@@ -234,6 +234,38 @@ func TestCreateWithoutMatchStoresNoMatch(t *testing.T) {
 	}
 }
 
+func TestCreateWithoutMatchAsksForClarification(t *testing.T) {
+	service := newTestService(&fakeStore{}, &fakeMatcher{}, &fakeConsent{allowed: true}, &fakeCommunity{member: true})
+	detail, err := service.Create(context.Background(), uuid.New(), CreateInput{CommunityID: uuid.New(), Text: "Ich suche jemanden, der mir hilft."})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if detail.Request.Status != domain.RequestNoMatch {
+		t.Errorf("status = %s, want NO_MATCH", detail.Request.Status)
+	}
+	if detail.Clarification == "" {
+		t.Error("Create() expected a clarifying question when no keywords were identified")
+	}
+}
+
+func TestCreateWithMatchDoesNotAskForClarification(t *testing.T) {
+	match := &domain.MatchResult{
+		TargetID: uuid.New(), MutualContactID: uuid.New(), Score: 0.9, ScoreVersion: "v1",
+		MatchedSkills: []string{"UI Design"},
+	}
+	service := newTestService(&fakeStore{}, &fakeMatcher{result: match}, &fakeConsent{allowed: true}, &fakeCommunity{member: true})
+	detail, err := service.Create(context.Background(), uuid.New(), CreateInput{CommunityID: uuid.New(), Text: "Ich suche UI-Design Feedback."})
+	if err != nil {
+		t.Fatalf("Create() error = %v", err)
+	}
+	if detail.Request.Status != domain.RequestWaitingForIntro {
+		t.Errorf("status = %s, want WAITING_FOR_INTRO", detail.Request.Status)
+	}
+	if detail.Clarification != "" {
+		t.Errorf("Clarification = %q, want empty for a keyword-based match", detail.Clarification)
+	}
+}
+
 func TestCreateWithMatchStoresAtomicProposal(t *testing.T) {
 	requester, community, target, contact := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	match := &domain.MatchResult{

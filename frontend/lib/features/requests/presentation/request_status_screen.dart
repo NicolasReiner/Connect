@@ -279,7 +279,7 @@ class RequestStatusView extends StatelessWidget {
       case 'WAITING_FOR_INTRO':
         return AppConfig.requestWaitingBody;
       case 'NO_MATCH':
-        return AppConfig.requestNoMatchBody;
+        return detail.clarification ?? AppConfig.requestNoMatchBody;
       case 'INTRO_DECLINED':
         return AppConfig.requestDeclinedBody;
       case 'EXPIRED':
