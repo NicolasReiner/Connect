@@ -1,0 +1,47 @@
+{{define "content"}}
+<nav class="breadcrumb" aria-label="Brotkrumen">
+  <a href="/admin">Administration</a><span>/</span><span>{{.Page.Community.Name}}</span>
+</nav>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Meldungen</p>
+    <h1>{{.Page.Community.Name}}</h1>
+    <p class="muted">Community-ID <code>{{.Page.Community.ID}}</code></p>
+  </div>
+</div>
+<nav class="filters" aria-label="Statusfilter">
+  <a href="?status=" class="{{if eq .Status ""}}active{{end}}">Alle</a>
+  <a href="?status=open" class="{{if eq .Status "open"}}active{{end}}">Offen</a>
+  <a href="?status=dismissed" class="{{if eq .Status "dismissed"}}active{{end}}">Erledigt</a>
+</nav>
+{{if .Page.Reports}}
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>Meldung</th><th>Ziel</th><th>Grund</th><th>Status</th><th>Eingegangen</th></tr>
+    </thead>
+    <tbody>
+      {{range .Page.Reports}}
+      <tr>
+        <td>
+          <a href="/admin/reports/{{.ID}}"><code>{{shortID .ID}}</code></a><br>
+          <span class="small muted">Community <code>{{shortID .CommunityID}}</code></span>
+        </td>
+        <td>{{targetTypeLabel .TargetType}}<br><span class="small muted"><code>{{shortID .TargetID}}</code></span></td>
+        <td class="reason">{{truncate .Reason 90}}</td>
+        <td><span class="badge {{.Status}}">{{statusLabel .Status}}</span></td>
+        <td class="nowrap">{{formatTime .CreatedAt}}</td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{if .Page.NextCursor}}
+<div class="pagination">
+  <a class="button secondary" href="?status={{.Status}}&amp;limit={{.Limit}}&amp;cursor={{.Page.NextCursor}}">Weitere Meldungen</a>
+</div>
+{{end}}
+{{else}}
+<div class="card"><p class="muted">Keine Meldungen in dieser Ansicht.</p></div>
+{{end}}
+{{end}}

@@ -150,7 +150,44 @@ allow port 8080 through the Windows firewall.
 
 Debug builds may use plain HTTP; release builds require HTTPS.
 
-## 7. Run the tests
+## 7. Open the admin panel (optional)
+
+The admin panel is served by the same API under
+`http://localhost:8080/admin`. It is deliberately small: invite rotation and
+community-scoped reports only. There is no dashboard, member management,
+community settings or audit UI.
+
+Log in with an existing Connect account that has an active `admin` membership.
+In the demo data:
+
+| Login | Admin of |
+|---|---|
+| `mia@demo.connect` | Connect Alumni |
+| `jo@demo.connect` | Alumni Tech |
+| `sam@demo.connect` | Design Circle |
+
+All demo accounts use `ConnectDemo2026!`.
+
+The production cookie defaults are `__Host-admin_session`, `Path=/`,
+`Secure`, `HttpOnly` and `SameSite=Lax`. A `__Host-` cookie cannot be sent over
+plain HTTP or use `Path=/admin`, so for local development start the API with:
+
+```bash
+export ADMIN_COOKIE_NAME=admin_session
+export ADMIN_COOKIE_PATH=/admin
+export ADMIN_COOKIE_SECURE=false
+```
+
+The invite code is displayed exactly once, in the response to the rotate
+action. Only its SHA-256 hash is stored. Reports are scoped to one community;
+a community admin gets 404 for another community's report or invite.
+
+Every admin read and write writes an `audit_events` row with the community ID:
+`admin.invite_viewed`, `admin.invite_rotated`, `admin.reports_listed`,
+`admin.report_viewed` and `admin.report_resolved`. Report reasons and
+resolution notes are not copied into audit metadata.
+
+## 8. Run the tests
 
 ```bash
 cd backend && go test ./... -race
@@ -176,6 +213,10 @@ The most useful settings (all optional except the first two):
 | `EMBEDDING_MODEL` | `paraphrase-multilingual` | Ollama model name |
 | `MATCH_MIN_SIMILARITY` | `0.45` | minimum request/profile similarity for a match |
 | `MATCH_MIN_COMMUNITY_SIZE` | `10` | communities smaller than this get no matches |
+| `ADMIN_SESSION_TTL` | `8h` | lifetime of an admin login session |
+| `ADMIN_COOKIE_NAME` | `__Host-admin_session` | session cookie name; `__Host-` requires `Secure` and `Path=/` |
+| `ADMIN_COOKIE_PATH` | `/` | session cookie path; use `/admin` with a non-prefixed dev cookie |
+| `ADMIN_COOKIE_SECURE` | `true` | set to `false` only for local HTTP development |
 
 App-side (`--dart-define`): `CONNECT_API_URL`, `CONNECT_WS_URL`,
 `CONNECT_DEMO_INVITE`.

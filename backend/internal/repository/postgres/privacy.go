@@ -67,29 +67,24 @@ func (db *DB) CountUnreadNotifications(ctx context.Context, userID uuid.UUID) (i
 func (db *DB) CreateReport(ctx context.Context, report domain.Report, now time.Time) error {
 	return mapError(db.withTx(ctx, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, `INSERT INTO reports
-			(id, reporter_id, target_type, target_id, reason, status, created_at)
-			VALUES ($1,$2,$3,$4,$5,'open',$6)`,
-			report.ID, report.ReporterID, report.TargetType, report.TargetID,
-			report.Reason, report.CreatedAt); err != nil {
+			(id, reporter_id, community_id, target_type, target_id, reason, status, created_at)
+			VALUES ($1,$2,$3,$4,$5,$6,'open',$7)`,
+			report.ID, report.ReporterID, report.CommunityID, report.TargetType,
+			report.TargetID, report.Reason, report.CreatedAt); err != nil {
 			return err
 		}
-		return appendAudit(ctx, tx, report.ReporterID, "report.created", report.TargetType,
-			report.TargetID, map[string]string{"report_id": report.ID.String()}, now)
+		communityID := report.CommunityID
+		return insertAudit(ctx, tx, domain.AuditEvent{
+			ID: uuid.New(), ActorID: &report.ReporterID, CommunityID: &communityID,
+			Action: "report.created", EntityType: report.TargetType, EntityID: report.TargetID,
+			Metadata: map[string]string{"report_id": report.ID.String()}, CreatedAt: now,
+		})
 	}))
 }
 
 // AppendAudit writes a standalone append-only audit event.
 func (db *DB) AppendAudit(ctx context.Context, event domain.AuditEvent) error {
-	payload, err := json.Marshal(event.Metadata)
-	if err != nil {
-		return err
-	}
-	_, err = db.pool.Exec(ctx, `INSERT INTO audit_events
-		(id, actor_id, action, entity_type, entity_id, metadata, created_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-		event.ID, event.ActorID, event.Action, event.EntityType, event.EntityID,
-		payload, event.CreatedAt)
-	return mapError(err)
+	return mapError(insertAudit(ctx, db.pool, event))
 }
 
 // ExportUserData assembles the typed GDPR export entirely from the database.

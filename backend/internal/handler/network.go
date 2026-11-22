@@ -23,9 +23,10 @@ type blockRequest struct {
 }
 
 type reportRequest struct {
-	TargetType string    `json:"target_type"`
-	TargetID   uuid.UUID `json:"target_id"`
-	Reason     string    `json:"reason"`
+	CommunityID uuid.UUID `json:"community_id"`
+	TargetType  string    `json:"target_type"`
+	TargetID    uuid.UUID `json:"target_id"`
+	Reason      string    `json:"reason"`
 }
 
 type connectionResultDTO struct {
@@ -234,7 +235,7 @@ func (h *Handler) createReport(w http.ResponseWriter, r *http.Request) {
 	if !h.decode(w, r, &body) {
 		return
 	}
-	report, err := h.network.Report(r.Context(), userID, body.TargetType, body.TargetID, body.Reason)
+	report, err := h.network.Report(r.Context(), userID, body.CommunityID, body.TargetType, body.TargetID, body.Reason)
 	if err != nil {
 		h.writeError(w, r, err)
 		return

@@ -27,6 +27,10 @@ type Store interface {
 	DeleteConnection(ctx context.Context, id, actor uuid.UUID) error
 	AreConnected(ctx context.Context, a, b uuid.UUID) (bool, error)
 	IsBlocked(ctx context.Context, a, b uuid.UUID) (bool, error)
+	FindSharedCommunities(ctx context.Context, a, b uuid.UUID) ([]uuid.UUID, error)
+	GetRequestCommunity(ctx context.Context, requestID uuid.UUID) (uuid.UUID, error)
+	GetMessageCommunity(ctx context.Context, messageID uuid.UUID) (uuid.UUID, error)
+	IsChatMember(ctx context.Context, messageID, userID uuid.UUID) (bool, error)
 	BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID, now time.Time) error
 	UnblockUser(ctx context.Context, blockerID, blockedID uuid.UUID) error
 	CreateReport(ctx context.Context, report domain.Report, now time.Time) error
@@ -156,8 +160,11 @@ func (s *Service) Unblock(ctx context.Context, blockerID, blockedID uuid.UUID) e
 	return s.store.UnblockUser(ctx, blockerID, blockedID)
 }
 
-// Report records a trust-and-safety report without copying content.
-func (s *Service) Report(ctx context.Context, reporterID uuid.UUID, targetType string, targetID uuid.UUID, reason string) (domain.Report, error) {
+// Report records a trust-and-safety report without copying content. The
+// community is derived from the reported object; user reports need an explicit
+// community when the two users share more than one.
+func (s *Service) Report(ctx context.Context, reporterID, communityID uuid.UUID, targetType string, targetID uuid.UUID, reason string) (domain.Report, error) {
+	targetType = strings.ToLower(strings.TrimSpace(targetType))
 	reason = strings.TrimSpace(reason)
 	if targetType != "user" && targetType != "message" && targetType != "request" {
 		return domain.Report{}, domain.NewError(domain.CodeValidation)
@@ -165,15 +172,84 @@ func (s *Service) Report(ctx context.Context, reporterID uuid.UUID, targetType s
 	if utf8.RuneCountInString(reason) < 3 || utf8.RuneCountInString(reason) > 500 {
 		return domain.Report{}, domain.NewError(domain.CodeValidation)
 	}
+	var err error
+	switch targetType {
+	case "user":
+		communityID, err = s.reportCommunityForUser(ctx, reporterID, targetID, communityID)
+	case "request":
+		communityID, err = s.reportCommunityForRequest(ctx, reporterID, targetID, communityID)
+	case "message":
+		communityID, err = s.reportCommunityForMessage(ctx, reporterID, targetID, communityID)
+	}
+	if err != nil {
+		return domain.Report{}, err
+	}
 	now := s.now().UTC()
 	report := domain.Report{
-		ID: s.newID(), ReporterID: reporterID, TargetType: targetType,
-		TargetID: targetID, Reason: reason, Status: "open", CreatedAt: now,
+		ID: s.newID(), ReporterID: reporterID, CommunityID: communityID,
+		TargetType: targetType, TargetID: targetID, Reason: reason,
+		Status: "open", CreatedAt: now,
 	}
 	if err := s.store.CreateReport(ctx, report, now); err != nil {
 		return domain.Report{}, err
 	}
 	return report, nil
+}
+
+func (s *Service) reportCommunityForUser(ctx context.Context, reporterID, targetID, requested uuid.UUID) (uuid.UUID, error) {
+	if requested == uuid.Nil {
+		shared, err := s.store.FindSharedCommunities(ctx, reporterID, targetID)
+		if err != nil {
+			return uuid.Nil, err
+		}
+		if len(shared) != 1 {
+			return uuid.Nil, domain.NewError(domain.CodeValidation)
+		}
+		requested = shared[0]
+	}
+	if ok, err := s.store.IsActiveMember(ctx, requested, reporterID); err != nil {
+		return uuid.Nil, err
+	} else if !ok {
+		return uuid.Nil, domain.NewError(domain.CodeValidation)
+	}
+	if ok, err := s.store.IsActiveMember(ctx, requested, targetID); err != nil {
+		return uuid.Nil, err
+	} else if !ok {
+		return uuid.Nil, domain.NewError(domain.CodeValidation)
+	}
+	return requested, nil
+}
+
+func (s *Service) reportCommunityForRequest(ctx context.Context, reporterID, requestID, requested uuid.UUID) (uuid.UUID, error) {
+	communityID, err := s.store.GetRequestCommunity(ctx, requestID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if requested != uuid.Nil && requested != communityID {
+		return uuid.Nil, domain.NewError(domain.CodeValidation)
+	}
+	if ok, err := s.store.IsActiveMember(ctx, communityID, reporterID); err != nil {
+		return uuid.Nil, err
+	} else if !ok {
+		return uuid.Nil, domain.NewError(domain.CodeValidation)
+	}
+	return communityID, nil
+}
+
+func (s *Service) reportCommunityForMessage(ctx context.Context, reporterID, messageID, requested uuid.UUID) (uuid.UUID, error) {
+	communityID, err := s.store.GetMessageCommunity(ctx, messageID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if requested != uuid.Nil && requested != communityID {
+		return uuid.Nil, domain.NewError(domain.CodeValidation)
+	}
+	if ok, err := s.store.IsChatMember(ctx, messageID, reporterID); err != nil {
+		return uuid.Nil, err
+	} else if !ok {
+		return uuid.Nil, domain.NewError(domain.CodeForbidden)
+	}
+	return communityID, nil
 }
 
 func (s *Service) audit(ctx context.Context, actorID uuid.UUID, action, entityType string, entityID uuid.UUID) {

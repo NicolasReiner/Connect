@@ -24,6 +24,7 @@ abstract class NetworkRepository {
   Future<void> unblockUser(String userId);
 
   Future<ReportResult> report({
+    required String communityId,
     required String targetType,
     required String targetId,
     required String reason,
@@ -103,6 +104,7 @@ class ApiNetworkRepository implements NetworkRepository {
 
   @override
   Future<ReportResult> report({
+    required String communityId,
     required String targetType,
     required String targetId,
     required String reason,
@@ -110,6 +112,7 @@ class ApiNetworkRepository implements NetworkRepository {
     final json = await _client.postObject(
       '/reports',
       body: {
+        'community_id': communityId,
         'target_type': targetType,
         'target_id': targetId,
         'reason': reason,

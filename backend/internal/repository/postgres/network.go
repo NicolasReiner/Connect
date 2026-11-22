@@ -134,6 +134,66 @@ func (db *DB) IsBlocked(ctx context.Context, a, b uuid.UUID) (bool, error) {
 	return exists, mapError(err)
 }
 
+// FindSharedCommunities returns the active communities both users belong to.
+func (db *DB) FindSharedCommunities(ctx context.Context, a, b uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := db.pool.Query(ctx, `
+		SELECT m1.community_id
+		FROM memberships m1
+		JOIN memberships m2 ON m2.community_id = m1.community_id
+		JOIN communities c ON c.id = m1.community_id
+		WHERE m1.user_id = $1 AND m2.user_id = $2
+		  AND m1.status = 'active' AND m2.status = 'active' AND c.status = 'active'
+		ORDER BY m1.community_id`, a, b)
+	if err != nil {
+		return nil, mapError(err)
+	}
+	defer rows.Close()
+	var communities []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, mapError(err)
+		}
+		communities = append(communities, id)
+	}
+	return communities, mapError(rows.Err())
+}
+
+// GetRequestCommunity resolves the community a request belongs to.
+func (db *DB) GetRequestCommunity(ctx context.Context, requestID uuid.UUID) (uuid.UUID, error) {
+	var communityID uuid.UUID
+	err := db.pool.QueryRow(ctx,
+		`SELECT community_id FROM requests WHERE id = $1`, requestID).Scan(&communityID)
+	return communityID, mapError(err)
+}
+
+// GetMessageCommunity resolves a chat message's community through its intro
+// request.
+func (db *DB) GetMessageCommunity(ctx context.Context, messageID uuid.UUID) (uuid.UUID, error) {
+	var communityID uuid.UUID
+	err := db.pool.QueryRow(ctx, `
+		SELECT r.community_id
+		FROM messages msg
+		JOIN chats c ON c.id = msg.chat_id
+		JOIN intro_requests ir ON ir.id = c.intro_request_id
+		JOIN requests r ON r.id = ir.request_id
+		WHERE msg.id = $1`, messageID).Scan(&communityID)
+	return communityID, mapError(err)
+}
+
+// IsChatMember reports whether the user is still an active member of the
+// message's chat.
+func (db *DB) IsChatMember(ctx context.Context, messageID, userID uuid.UUID) (bool, error) {
+	var exists bool
+	err := db.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM messages msg
+			JOIN chat_members cm ON cm.chat_id = msg.chat_id
+			WHERE msg.id = $1 AND cm.user_id = $2 AND cm.left_at IS NULL)`,
+		messageID, userID).Scan(&exists)
+	return exists, mapError(err)
+}
+
 // BlockUser records a block, closes shared chats and cancels shared pending
 // intros. It never reveals the block to the blocked user.
 func (db *DB) BlockUser(ctx context.Context, blockerID, blockedID uuid.UUID, now time.Time) error {
