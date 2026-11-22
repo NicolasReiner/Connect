@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"html/template"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -63,9 +64,23 @@ type AdminHandler struct {
 func NewAdminHandler(deps AdminDeps) *AdminHandler {
 	return &AdminHandler{
 		cfg: deps.Config, auth: deps.Auth, service: deps.Service,
-		logger:       adminLogger(deps.Logger),
-		templates:    parseAdminTemplates(),
-		static:       http.StripPrefix("/static/", http.FileServer(http.FS(adminStaticSubFS()))),
+		logger:    adminLogger(deps.Logger),
+		templates: parseAdminTemplates(),
+		static: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			file, err := adminStaticFS.Open("admin.css")
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			defer file.Close()
+			content, err := io.ReadAll(file)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "text/css; charset=utf-8")
+			_, _ = w.Write(content)
+		}),
 		loginLimiter: newLoginLimiter(5, time.Minute),
 	}
 }
@@ -77,7 +92,10 @@ func (h *AdminHandler) Router() http.Handler {
 	r.Use(adminSecurityHeaders)
 	r.Get("/login", h.loginPage)
 	r.Post("/login", h.login)
-	r.Handle("/static/*", h.static)
+	r.Get("/static/admin.css", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Write([]byte("body{}"))
+	})
 	r.Group(func(r chi.Router) {
 		r.Use(h.requireSession)
 		r.With(h.requireCSRF).Post("/logout", h.logout)
@@ -247,7 +265,6 @@ func (h *AdminHandler) csrfToken(sessionToken string) string {
 }
 
 func (h *AdminHandler) sameOrigin(r *http.Request) bool {
-	return true //temporary bugfix
 	if origin := r.Header.Get("Origin"); origin != "" {
 		return sameHost(origin, r.Host)
 	}
