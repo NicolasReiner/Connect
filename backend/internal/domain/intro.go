@@ -186,24 +186,30 @@ type Notification struct {
 
 // Report is a trust-and-safety report without copied content.
 type Report struct {
-	ID         uuid.UUID
-	ReporterID uuid.UUID
-	TargetType string
-	TargetID   uuid.UUID
-	Reason     string
-	Status     string
-	CreatedAt  time.Time
+	ID             uuid.UUID
+	ReporterID     uuid.UUID
+	CommunityID    uuid.UUID
+	TargetType     string
+	TargetID       uuid.UUID
+	Reason         string
+	Status         string
+	CreatedAt      time.Time
+	ResolvedAt     *time.Time
+	ResolvedBy     *uuid.UUID
+	Resolution     string
+	ResolutionNote string
 }
 
 // AuditEvent is append-only and must never contain request or chat content.
 type AuditEvent struct {
-	ID         uuid.UUID
-	ActorID    *uuid.UUID
-	Action     string
-	EntityType string
-	EntityID   uuid.UUID
-	Metadata   map[string]string
-	CreatedAt  time.Time
+	ID          uuid.UUID
+	ActorID     *uuid.UUID
+	CommunityID *uuid.UUID
+	Action      string
+	EntityType  string
+	EntityID    uuid.UUID
+	Metadata    map[string]string
+	CreatedAt   time.Time
 }
 
 // OutboxEvent is a transactional notification/email event.

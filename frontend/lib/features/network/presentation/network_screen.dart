@@ -110,13 +110,18 @@ class _NetworkScreenState extends ConsumerState<NetworkScreen> {
     }
   }
 
-  Future<void> _report(Connection connection) async {
+  Future<void> _report(Connection connection, String? communityId) async {
+    if (communityId == null) {
+      if (mounted) showMessage(context, AppConfig.errorGeneric, isError: true);
+      return;
+    }
     final reason = await _askReportReason();
     if (reason == null || reason.trim().isEmpty) return;
     try {
       await ref
           .read(networkRepositoryProvider)
           .report(
+            communityId: communityId,
             targetType: 'user',
             targetId: connection.peer.id,
             reason: reason.trim(),
@@ -276,7 +281,7 @@ class _NetworkScreenState extends ConsumerState<NetworkScreen> {
             busyId: _busyId,
             onDecision: _decide,
             onBlock: _block,
-            onReport: _report,
+            onReport: (connection) => _report(connection, selectedId),
           ),
         ),
         if (selectedId != null) ...[

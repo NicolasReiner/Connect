@@ -131,30 +131,81 @@ func (s *Service) Register(ctx context.Context, input RegisterInput) (AuthResult
 		return result, nil
 	}
 	result.User = user
-	return s.issue(ctx, result, input.UserAgent)
+	return s.issue(ctx, user, input.UserAgent, s.settings.RefreshTTL)
 }
 
 // Login authenticates an existing account and rotates a refresh session.
 func (s *Service) Login(ctx context.Context, email, password, userAgent string) (AuthResult, error) {
-	var result AuthResult
+	user, err := s.VerifyCredentials(ctx, email, password)
+	if err != nil {
+		return AuthResult{}, err
+	}
+	return s.issue(ctx, user, userAgent, s.settings.RefreshTTL)
+}
+
+// VerifyCredentials validates an e-mail/password pair without creating a
+// session. Admin login uses it to check the admin role before a session exists.
+func (s *Service) VerifyCredentials(ctx context.Context, email, password string) (domain.User, error) {
 	user, err := s.store.GetUserByEmail(ctx, strings.ToLower(strings.TrimSpace(email)))
 	if err != nil {
 		if domain.CodeOf(err) == domain.CodeNotFound {
-			return result, domain.NewError(domain.CodeInvalidCreds)
+			return domain.User{}, domain.NewError(domain.CodeInvalidCreds)
 		}
-		return result, err
+		return domain.User{}, err
 	}
 	if !s.hasher.Verify(password, user.PasswordHash) {
-		return result, domain.NewError(domain.CodeInvalidCreds)
+		return domain.User{}, domain.NewError(domain.CodeInvalidCreds)
 	}
 	if user.Status != domain.UserActive {
-		return result, domain.NewError(domain.CodeForbidden)
+		return domain.User{}, domain.NewError(domain.CodeForbidden)
 	}
 	if s.settings.RequireVerification && !user.Verified() {
-		return result, domain.NewError(domain.CodeEmailUnverified)
+		return domain.User{}, domain.NewError(domain.CodeEmailUnverified)
 	}
-	result.User = user
-	return s.issue(ctx, result, userAgent)
+	return user, nil
+}
+
+// CreateSession stores a refresh session with an explicit lifetime and returns
+// the raw token. The admin panel uses a shorter TTL than the mobile client.
+func (s *Service) CreateSession(ctx context.Context, userID uuid.UUID, userAgent string, ttl time.Duration) (string, time.Time, error) {
+	now := s.now().UTC()
+	raw, hash, err := s.newToken()
+	if err != nil {
+		return "", time.Time{}, err
+	}
+	session := domain.Session{
+		ID: s.newID(), UserID: userID, RefreshTokenHash: hash,
+		ExpiresAt: now.Add(ttl), UserAgent: userAgent, CreatedAt: now,
+	}
+	if err := s.store.CreateSession(ctx, session); err != nil {
+		return "", time.Time{}, err
+	}
+	return raw, session.ExpiresAt, nil
+}
+
+// AuthenticateSession resolves a raw session token to an active user. It is
+// used by the server-rendered admin panel, where the token lives in an
+// HttpOnly cookie instead of the Authorization header.
+func (s *Service) AuthenticateSession(ctx context.Context, rawToken string) (domain.User, error) {
+	now := s.now().UTC()
+	if strings.TrimSpace(rawToken) == "" {
+		return domain.User{}, domain.NewError(domain.CodeUnauthorized)
+	}
+	session, err := s.store.GetSessionByHash(ctx, HashToken(rawToken))
+	if err != nil {
+		if domain.CodeOf(err) == domain.CodeNotFound {
+			return domain.User{}, domain.NewError(domain.CodeUnauthorized)
+		}
+		return domain.User{}, err
+	}
+	if session.RevokedAt != nil || !now.Before(session.ExpiresAt) {
+		return domain.User{}, domain.NewError(domain.CodeUnauthorized)
+	}
+	user, err := s.store.GetUserByID(ctx, session.UserID)
+	if err != nil || user.Status != domain.UserActive {
+		return domain.User{}, domain.NewError(domain.CodeUnauthorized)
+	}
+	return user, nil
 }
 
 // VerifyEmail consumes a verification token and logs the user in.
@@ -176,7 +227,7 @@ func (s *Service) VerifyEmail(ctx context.Context, rawToken, userAgent string) (
 		return result, err
 	}
 	result.User = user
-	return s.issue(ctx, result, userAgent)
+	return s.issue(ctx, user, userAgent, s.settings.RefreshTTL)
 }
 
 // Refresh rotates a refresh token and issues a new access token.
@@ -201,7 +252,7 @@ func (s *Service) Refresh(ctx context.Context, rawToken, userAgent string) (Auth
 		return result, domain.NewError(domain.CodeUnauthorized)
 	}
 	result.User = user
-	issued, err := s.issue(ctx, result, userAgent)
+	issued, err := s.issue(ctx, user, userAgent, s.settings.RefreshTTL)
 	if err != nil {
 		return result, err
 	}
@@ -284,27 +335,22 @@ func (s *Service) UpdateDisplayName(ctx context.Context, userID uuid.UUID, name 
 	return s.store.GetUserByID(ctx, userID)
 }
 
-func (s *Service) issue(ctx context.Context, result AuthResult, userAgent string) (AuthResult, error) {
+func (s *Service) issue(ctx context.Context, user domain.User, userAgent string, ttl time.Duration) (AuthResult, error) {
+	var result AuthResult
 	now := s.now().UTC()
-	access, accessExpiry, err := s.tokens.Issue(result.User.ID, now)
+	access, accessExpiry, err := s.tokens.Issue(user.ID, now)
 	if err != nil {
 		return result, err
 	}
-	rawRefresh, refreshHash, err := s.newToken()
+	rawRefresh, refreshExpires, err := s.CreateSession(ctx, user.ID, userAgent, ttl)
 	if err != nil {
 		return result, err
 	}
-	session := domain.Session{
-		ID: s.newID(), UserID: result.User.ID, RefreshTokenHash: refreshHash,
-		ExpiresAt: now.Add(s.settings.RefreshTTL), UserAgent: userAgent, CreatedAt: now,
-	}
-	if err := s.store.CreateSession(ctx, session); err != nil {
-		return result, err
-	}
+	result.User = user
 	result.AccessToken = access
 	result.AccessExpiresAt = accessExpiry
 	result.RefreshToken = rawRefresh
-	result.RefreshExpiresAt = session.ExpiresAt
+	result.RefreshExpiresAt = refreshExpires
 	return result, nil
 }
 

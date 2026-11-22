@@ -8,12 +8,14 @@ import (
 
 // Community is a closed network defined by an invitation code.
 type Community struct {
-	ID             uuid.UUID
-	Name           string
-	Slug           string
-	InviteCodeHash string
-	InvitePolicy   string
-	Status         string
+	ID              uuid.UUID
+	Name            string
+	Slug            string
+	InviteCodeHash  string
+	InvitePolicy    string
+	Status          string
+	InviteRotatedAt *time.Time
+	InviteRotatedBy *uuid.UUID
 }
 
 // Membership links a user to a community with a role.

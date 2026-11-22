@@ -1,0 +1,41 @@
+{{define "layout"}}
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Title}} · Connect Admin</title>
+  <link rel="stylesheet" href="/admin/static/admin.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Zum Inhalt springen</a>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="/admin">Connect <span>Admin</span></a>
+    {{if .User}}
+    <nav class="community-nav" aria-label="Communities">
+      {{range .AdminCommunities}}
+      <a href="/admin/communities/{{.ID}}/reports" class="{{if eq .ID $.ActiveCommunityID}}active{{end}}">{{.Name}}</a>
+      {{end}}
+    </nav>
+    <div class="account">
+      <span class="account-name">{{.User.DisplayName}}</span>
+      <form method="post" action="/admin/logout">
+        <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+        <button class="link-button" type="submit">Abmelden</button>
+      </form>
+    </div>
+    {{end}}
+  </div>
+</header>
+<main id="main" class="page">
+  {{if .Error}}<div class="alert error" role="alert">{{.Error}}</div>{{end}}
+  {{if .Flash}}<div class="alert success" role="status">{{.Flash}}</div>{{end}}
+  {{template "content" .}}
+</main>
+<footer class="footer">
+  <span>Connect Admin · Einladungscode und Meldungen, nichts weiter.</span>
+</footer>
+</body>
+</html>
+{{end}}

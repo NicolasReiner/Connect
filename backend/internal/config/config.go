@@ -94,6 +94,10 @@ type Config struct {
 	ConsentPolicyVersion     string
 	PasswordMinLength        int
 	WorkerInterval           time.Duration
+	AdminSessionTTL          time.Duration
+	AdminCookieName          string
+	AdminCookiePath          string
+	AdminCookieSecure        bool
 	Matching                 Matching
 	Embedding                Embedding
 	Quotas                   Quotas
@@ -118,6 +122,10 @@ func Load() (*Config, error) {
 		ConsentPolicyVersion:     env("CONSENT_POLICY_VERSION", "2026-11-01"),
 		PasswordMinLength:        envInt("PASSWORD_MIN_LENGTH", 12),
 		WorkerInterval:           envDuration("WORKER_INTERVAL", time.Minute),
+		AdminSessionTTL:          envDuration("ADMIN_SESSION_TTL", 8*time.Hour),
+		AdminCookieName:          env("ADMIN_COOKIE_NAME", "__Host-admin_session"),
+		AdminCookiePath:          env("ADMIN_COOKIE_PATH", "/"),
+		AdminCookieSecure:        envBool("ADMIN_COOKIE_SECURE", true),
 		Matching: Matching{
 			WeightSkill:          envFloat("MATCH_WEIGHT_SKILL", 0.60),
 			WeightTrust:          envFloat("MATCH_WEIGHT_TRUST", 0.25),
@@ -181,6 +189,16 @@ func (c *Config) validate() error {
 	}
 	if c.Port < 1 || c.Port > 65535 {
 		return fmt.Errorf("config: API_PORT must be between 1 and 65535")
+	}
+	if c.AdminSessionTTL <= 0 {
+		return fmt.Errorf("config: ADMIN_SESSION_TTL must be positive")
+	}
+	if strings.TrimSpace(c.AdminCookieName) == "" || !strings.HasPrefix(c.AdminCookiePath, "/") {
+		return fmt.Errorf("config: ADMIN_COOKIE_NAME and ADMIN_COOKIE_PATH must be set")
+	}
+	if strings.HasPrefix(c.AdminCookieName, "__Host-") &&
+		(!c.AdminCookieSecure || c.AdminCookiePath != "/") {
+		return fmt.Errorf("config: __Host- cookies require ADMIN_COOKIE_SECURE=true and ADMIN_COOKIE_PATH=/")
 	}
 	if c.PasswordMinLength < 8 {
 		return fmt.Errorf("config: PASSWORD_MIN_LENGTH must be at least 8")

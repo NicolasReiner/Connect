@@ -240,7 +240,7 @@ Punkte-Flows zählen als **kritischer Pfad (≥ 95 % Coverage)**.
 
 ## 9. Umsetzung
 
-Alles liegt auf **einem** Feature-Branch `feat/chat-deal`. Die Migration `0002_points_deals` enthält Punktekonten, Ledger und `chat_deals` zusammen.
+Alles liegt auf **einem** Feature-Branch `feat/chat-deal`. Die Migration `0003_points_deals` enthält Punktekonten, Ledger und `chat_deals` zusammen.
 
 | Bereich | Stand |
 |---|---|

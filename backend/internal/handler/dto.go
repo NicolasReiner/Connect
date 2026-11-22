@@ -185,11 +185,12 @@ type notificationDTO struct {
 }
 
 type reportDTO struct {
-	ID         uuid.UUID `json:"id"`
-	TargetType string    `json:"target_type"`
-	TargetID   uuid.UUID `json:"target_id"`
-	Status     string    `json:"status"`
-	CreatedAt  time.Time `json:"created_at"`
+	ID          uuid.UUID `json:"id"`
+	CommunityID uuid.UUID `json:"community_id"`
+	TargetType  string    `json:"target_type"`
+	TargetID    uuid.UUID `json:"target_id"`
+	Status      string    `json:"status"`
+	CreatedAt   time.Time `json:"created_at"`
 }
 
 type pageDTO[T any] struct {
@@ -388,8 +389,8 @@ func toNotificationDTO(n domain.Notification) notificationDTO {
 
 func toReportDTO(report domain.Report) reportDTO {
 	return reportDTO{
-		ID: report.ID, TargetType: report.TargetType, TargetID: report.TargetID,
-		Status: report.Status, CreatedAt: report.CreatedAt,
+		ID: report.ID, CommunityID: report.CommunityID, TargetType: report.TargetType,
+		TargetID: report.TargetID, Status: report.Status, CreatedAt: report.CreatedAt,
 	}
 }
 

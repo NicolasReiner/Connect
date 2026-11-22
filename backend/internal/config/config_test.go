@@ -18,6 +18,7 @@ func TestLoadDefaultsAndMessages(t *testing.T) {
 		"API_PORT", "PLATFORM_NAME", "JWT_ISSUER", "ACCESS_TOKEN_TTL",
 		"REFRESH_TOKEN_TTL", "ENABLE_PAYMENTS", "DEV_MODE", "REQUIRE_EMAIL_VERIFICATION",
 		"APP_BASE_URL", "CONSENT_POLICY_VERSION", "PASSWORD_MIN_LENGTH", "WORKER_INTERVAL",
+		"ADMIN_SESSION_TTL", "ADMIN_COOKIE_NAME", "ADMIN_COOKIE_PATH", "ADMIN_COOKIE_SECURE",
 	} {
 		t.Setenv(key, "")
 	}
@@ -42,6 +43,10 @@ func TestLoadDefaultsAndMessages(t *testing.T) {
 	}
 	if cfg.Matching.WeightSkill != 0.60 || cfg.Matching.WeightTrust != 0.25 {
 		t.Errorf("unexpected matching weights: %+v", cfg.Matching)
+	}
+	if cfg.AdminSessionTTL != 8*time.Hour || cfg.AdminCookieName != "__Host-admin_session" ||
+		cfg.AdminCookiePath != "/" || !cfg.AdminCookieSecure {
+		t.Errorf("unexpected admin defaults: %+v", cfg)
 	}
 	for _, code := range []string{"CONSENT_REQUIRED", "NO_MATCH", "INTRO_EXPIRED", "CHAT_SYSTEM_MESSAGE",
 		"INSUFFICIENT_POINTS", "DEAL_IN_PROGRESS", "OFFER_NOT_OPEN", "DEAL_OFFERED_MESSAGE",
@@ -127,6 +132,43 @@ func TestLoadValidatesEmbedding(t *testing.T) {
 		{"public url allowed when disabled", map[string]string{"OLLAMA_URL": "https://api.example.com", "EMBEDDING_ENABLED": "false"}, ""},
 		{"empty model", map[string]string{"EMBEDDING_MODEL": " "}, "EMBEDDING_MODEL"},
 		{"similarity out of range", map[string]string{"MATCH_MIN_SIMILARITY": "1.5"}, "MATCH_MIN_SIMILARITY"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			setRequired(t)
+			for key, value := range tt.env {
+				t.Setenv(key, value)
+			}
+			_, err := Load()
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("Load() error = %v, want nil", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("Load() error = %v, want %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestLoadValidatesHostAdminCookie(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantErr string
+	}{
+		{"secure host cookie", map[string]string{}, ""},
+		{"insecure host cookie", map[string]string{"ADMIN_COOKIE_SECURE": "false"}, "__Host-"},
+		{"host cookie with path", map[string]string{"ADMIN_COOKIE_PATH": "/admin"}, "__Host-"},
+		{"dev cookie", map[string]string{
+			"ADMIN_COOKIE_NAME": "admin_session", "ADMIN_COOKIE_PATH": "/admin",
+			"ADMIN_COOKIE_SECURE": "false",
+		}, ""},
+		{"empty name", map[string]string{"ADMIN_COOKIE_NAME": " "}, "ADMIN_COOKIE_NAME"},
+		{"relative path", map[string]string{"ADMIN_COOKIE_PATH": "admin"}, "ADMIN_COOKIE_PATH"},
+		{"non-positive ttl", map[string]string{"ADMIN_SESSION_TTL": "0s"}, "ADMIN_SESSION_TTL"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

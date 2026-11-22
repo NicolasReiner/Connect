@@ -17,6 +17,7 @@ import (
 	"github.com/NicolasReiner/Connect/backend/internal/handler"
 	"github.com/NicolasReiner/Connect/backend/internal/repository/ollama"
 	"github.com/NicolasReiner/Connect/backend/internal/repository/postgres"
+	adminservice "github.com/NicolasReiner/Connect/backend/internal/service/admin"
 	"github.com/NicolasReiner/Connect/backend/internal/service/auth"
 	"github.com/NicolasReiner/Connect/backend/internal/service/chat"
 	"github.com/NicolasReiner/Connect/backend/internal/service/consent"
@@ -120,11 +121,16 @@ func run() error {
 		},
 	})
 
+	adminService := adminservice.NewService(db)
+	adminHandler := handler.NewAdminHandler(handler.AdminDeps{
+		Config: cfg, Auth: authService, Service: adminService, Logger: logger,
+	})
+
 	h := handler.New(handler.Deps{
 		Config: cfg, Auth: authService, Profile: profileService, Consent: consentService,
 		Network: networkService, Requests: requestService, Intros: introService,
 		Chats: chatService, Notifications: notificationService, Privacy: privacyService,
-		Points: pointsService, Deals: dealService, Tokens: tokens, Logger: logger,
+		Points: pointsService, Deals: dealService, Tokens: tokens, Admin: adminHandler, Logger: logger,
 	})
 
 	background := worker.New(introService, chatService, logger, cfg.WorkerInterval)

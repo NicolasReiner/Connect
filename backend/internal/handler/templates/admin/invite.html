@@ -1,0 +1,31 @@
+{{define "content"}}
+<nav class="breadcrumb" aria-label="Brotkrumen">
+  <a href="/admin">Administration</a><span>/</span><span>{{.Info.CommunityName}}</span>
+</nav>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Einladung</p>
+    <h1>Einladungscode</h1>
+    <p class="muted">{{.Info.CommunityName}}</p>
+  </div>
+</div>
+<section class="card">
+  <dl class="meta">
+    <div><dt>Community-ID</dt><dd><code>{{.Info.CommunityID}}</code></dd></div>
+    <div><dt>Zuletzt rotiert</dt><dd>{{formatTimePtr .Info.RotatedAt}}</dd></div>
+  </dl>
+  {{if .RawCode}}
+  <div class="code-box">
+    <p class="label">Neuer Einladungscode</p>
+    <code class="invite-code">{{.RawCode}}</code>
+    <p class="small muted">Dieser Code wird nur jetzt angezeigt. Er ist nicht erneut abrufbar.</p>
+  </div>
+  {{else}}
+  <p class="muted">Der aktuelle Code kann nicht angezeigt werden. Beim Rotieren wird ein neuer Code erzeugt und der alte ungültig.</p>
+  {{end}}
+  <form method="post" action="/admin/communities/{{.Info.CommunityID}}/invite/rotate" class="inline-form">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <button type="submit" class="button danger">Neuen Code erzeugen</button>
+  </form>
+</section>
+{{end}}

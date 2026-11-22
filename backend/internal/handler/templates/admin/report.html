@@ -1,0 +1,76 @@
+{{define "content"}}
+<nav class="breadcrumb" aria-label="Brotkrumen">
+  <a href="/admin">Administration</a><span>/</span>
+  <a href="/admin/communities/{{.Detail.Report.CommunityID}}/reports">Meldungen</a><span>/</span>
+  <span>{{shortID .Detail.Report.ID}}</span>
+</nav>
+<div class="page-head">
+  <div>
+    <p class="eyebrow">Meldung</p>
+    <h1>{{shortID .Detail.Report.ID}}</h1>
+    <p class="muted">Community-ID <code>{{.Detail.Report.CommunityID}}</code></p>
+  </div>
+  <span class="badge {{.Detail.Report.Status}}">{{statusLabel .Detail.Report.Status}}</span>
+</div>
+{{if .Resolved}}<div class="alert success" role="status">Die Meldung wurde als erledigt markiert.</div>{{end}}
+<section class="card">
+  <h2>Metadaten</h2>
+  <dl class="meta">
+    <div><dt>Meldungs-ID</dt><dd><code>{{.Detail.Report.ID}}</code></dd></div>
+    <div><dt>Status</dt><dd>{{statusLabel .Detail.Report.Status}}</dd></div>
+    <div><dt>Reporter-ID</dt><dd><code>{{.Detail.Report.ReporterID}}</code></dd></div>
+    <div><dt>Zieltyp</dt><dd>{{targetTypeLabel .Detail.Report.TargetType}}</dd></div>
+    <div><dt>Ziel-ID</dt><dd><code>{{.Detail.Report.TargetID}}</code></dd></div>
+    <div><dt>Eingegangen</dt><dd>{{formatTime .Detail.Report.CreatedAt}}</dd></div>
+    <div><dt>Erledigt am</dt><dd>{{formatTimePtr .Detail.Report.ResolvedAt}}</dd></div>
+    <div><dt>Erledigt von</dt><dd>{{if .Detail.Report.ResolvedBy}}<code>{{.Detail.Report.ResolvedBy}}</code>{{else}}—{{end}}</dd></div>
+    <div><dt>Ergebnis</dt><dd>{{if .Detail.Report.Resolution}}{{resolutionLabel .Detail.Report.Resolution}}{{else}}—{{end}}</dd></div>
+  </dl>
+  <h2>Grund</h2>
+  <blockquote class="reason-block">{{.Detail.Report.Reason}}</blockquote>
+  {{if .Detail.Report.ResolutionNote}}
+  <h2>Notiz zur Erledigung</h2>
+  <blockquote class="reason-block">{{.Detail.Report.ResolutionNote}}</blockquote>
+  {{end}}
+</section>
+<section class="card">
+  <h2>Gemeldetes Objekt</h2>
+  {{if .Detail.Target.Unsupported}}
+  <p class="muted">Chat-Nachrichten können in dieser MVP-Version nicht geprüft werden. Die Meldung bleibt sichtbar, aber eine Bearbeitung ist nicht möglich.</p>
+  {{else if .Detail.Target.Unavailable}}
+  <p class="muted">Das gemeldete Objekt ist nicht mehr verfügbar.</p>
+  {{else if .Detail.Target.Request}}
+  <dl class="meta">
+    <div><dt>Anfrage-ID</dt><dd><code>{{.Detail.Target.Request.ID}}</code></dd></div>
+    <div><dt>Status</dt><dd>{{.Detail.Target.Request.Status}}</dd></div>
+    <div><dt>Erstellt</dt><dd>{{formatTime .Detail.Target.Request.CreatedAt}}</dd></div>
+  </dl>
+  <blockquote class="reason-block">{{.Detail.Target.Request.Text}}</blockquote>
+  {{else if .Detail.Target.User}}
+  <dl class="meta">
+    <div><dt>Nutzer-ID</dt><dd><code>{{.Detail.Target.User.ID}}</code></dd></div>
+    <div><dt>Anzeigename</dt><dd>{{.Detail.Target.User.DisplayName}}</dd></div>
+    <div><dt>Status</dt><dd>{{.Detail.Target.User.Status}}</dd></div>
+  </dl>
+  {{else}}
+  <p class="muted">Kein Objekt verfügbar.</p>
+  {{end}}
+</section>
+{{if eq .Detail.Report.Status "open"}}
+<section class="card">
+  <h2>Meldung erledigen</h2>
+  <p class="muted">Im MVP ist nur das Verwerfen („dismissed“) möglich. Die Meldung bleibt auditierbar.</p>
+  <form method="post" action="/admin/reports/{{.Detail.Report.ID}}/resolve" class="form">
+    <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+    <label for="note">Notiz (optional, max. 500 Zeichen)</label>
+    <textarea id="note" name="note" rows="3" maxlength="500">{{.Note}}</textarea>
+    <button type="submit" class="button danger">Als erledigt markieren</button>
+  </form>
+</section>
+{{else}}
+<section class="card">
+  <h2>Erledigung</h2>
+  <p>Diese Meldung ist bereits erledigt. Weitere Aktionen sind nicht möglich.</p>
+</section>
+{{end}}
+{{end}}

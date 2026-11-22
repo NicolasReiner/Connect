@@ -54,7 +54,7 @@ type NetworkService interface {
 	DeleteConnection(ctx context.Context, actorID, connectionID uuid.UUID) error
 	Block(ctx context.Context, blockerID, blockedID uuid.UUID) error
 	Unblock(ctx context.Context, blockerID, blockedID uuid.UUID) error
-	Report(ctx context.Context, reporterID uuid.UUID, targetType string, targetID uuid.UUID, reason string) (domain.Report, error)
+	Report(ctx context.Context, reporterID, communityID uuid.UUID, targetType string, targetID uuid.UUID, reason string) (domain.Report, error)
 }
 
 // RequestService is the request use-case boundary.

@@ -28,6 +28,7 @@ type Deps struct {
 	Points        PointsService
 	Deals         DealService
 	Tokens        middleware.TokenVerifier
+	Admin         *AdminHandler
 	Logger        *slog.Logger
 }
 
@@ -46,6 +47,7 @@ type Handler struct {
 	points        PointsService
 	deals         DealService
 	tokens        middleware.TokenVerifier
+	admin         *AdminHandler
 	logger        *slog.Logger
 	hub           *chatHub
 }
@@ -59,7 +61,8 @@ func New(deps Deps) *Handler {
 		cfg: deps.Config, auth: deps.Auth, profile: deps.Profile, consent: deps.Consent,
 		network: deps.Network, requests: deps.Requests, intros: deps.Intros,
 		chats: deps.Chats, notifications: deps.Notifications, privacy: deps.Privacy,
-		points: deps.Points, deals: deps.Deals, tokens: deps.Tokens, logger: deps.Logger, hub: newChatHub(),
+		points: deps.Points, deals: deps.Deals, tokens: deps.Tokens, admin: deps.Admin,
+		logger: deps.Logger, hub: newChatHub(),
 	}
 }
 
@@ -70,9 +73,14 @@ func (h *Handler) Router() http.Handler {
 	r.Use(middleware.Recover(h.logger, h.msg(domain.CodeInternal)))
 	r.Use(middleware.Logger(h.logger))
 	r.Use(middleware.SecurityHeaders)
-	r.Use(middleware.CORS)
 	r.Get("/healthz", h.health)
+	if h.admin != nil {
+		r.Mount("/admin", h.admin.Router())
+	}
 	r.Route("/api/v1", func(r chi.Router) {
+		// CORS is deliberately scoped to the JSON API. The server-rendered
+		// admin panel must not inherit the API's permissive policy.
+		r.Use(middleware.CORS)
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RateLimit(20, time.Minute, h.msg(domain.CodeRateLimited)))
 			r.Post("/auth/register", h.register)
