@@ -116,6 +116,23 @@ die Oberfläche meiner App schöner und benutzerfreundlicher zu gestalten?"*.
 The request never says "UI-Design", yet the matcher proposes a designer with
 Mia as the mutual contact; log in as Mia to approve the intro.
 
+### Variant: three users only
+
+For a demo on three phones, load this seed instead of `demo.sql`. It also
+deletes all existing data and creates one community (`CONNECT-DEMO`) with
+`user1@demo.connect` (requester), `user2@demo.connect` (mutual contact and
+community admin) and `user3@demo.connect` (UI designer), all with the password
+`ConnectDemo2026!`:
+
+```bash
+docker exec -i connect-postgres psql -U connect -d connect < backend/seed/demo_three_users.sql
+```
+
+Start the API with `MATCH_MIN_COMMUNITY_SIZE=3`; with the default of 10 the
+community is too small for matching. user1 asks the same question as above,
+the matcher proposes user3 via user2, and user2 approves the intro.
+`deal_scenario.sql` does not apply to this variant.
+
 ### Scenario: agree on a price in a chat
 
 After `demo.sql`, this adds a freshly opened chat between Alex (requester)
