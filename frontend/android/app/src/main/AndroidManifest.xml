@@ -2,7 +2,7 @@
     <!-- Required for speech to text input. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
-        android:label="platform"
+        android:label="Connect"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
