@@ -63,9 +63,12 @@ class _SpeechInputFieldState extends ConsumerState<SpeechInputField> {
           next.error == null) {
         _baseText = widget.controller.text;
         _restarting = true;
-        ref.read(speechControllerProvider.notifier).start().whenComplete(() {
-          _restarting = false;
-        });
+        ref
+            .read(speechControllerProvider.notifier)
+            .start(restart: true)
+            .whenComplete(() {
+              _restarting = false;
+            });
       }
     });
 
@@ -82,11 +85,14 @@ class _SpeechInputFieldState extends ConsumerState<SpeechInputField> {
           message: listening
               ? AppConfig.actionStopListening
               : AppConfig.actionVoiceInput,
-          child: GestureDetector(
+          // Raw pointer events instead of a tap gesture: the surrounding
+          // TextField's long-press recognizer would otherwise win the gesture
+          // arena after ~500 ms and cancel recording mid-sentence.
+          child: Listener(
             behavior: HitTestBehavior.opaque,
-            onTapDown: widget.enabled ? (_) => _start() : null,
-            onTapUp: widget.enabled ? (_) => _stop() : null,
-            onTapCancel: widget.enabled ? _stop : null,
+            onPointerDown: widget.enabled ? (_) => _start() : null,
+            onPointerUp: widget.enabled ? (_) => _stop() : null,
+            onPointerCancel: widget.enabled ? (_) => _stop() : null,
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Icon(

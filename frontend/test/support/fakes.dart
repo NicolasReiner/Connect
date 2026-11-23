@@ -170,9 +170,13 @@ class FakeSpeechToText extends SpeechToText {
   FakeSpeechToText() : super.withMethodChannel();
 
   bool initializeResult = true;
-  bool listenResult = true;
+
+  /// Like the real plugin, a failed start throws instead of returning false.
+  bool listenFails = false;
+  bool listenInvoked = false;
   bool stopInvoked = false;
   SpeechResultListener? resultListener;
+  SpeechErrorListener? capturedErrorListener;
 
   @override
   Future<bool> initialize({
@@ -182,6 +186,7 @@ class FakeSpeechToText extends SpeechToText {
     Duration finalTimeout = SpeechToText.defaultFinalTimeout,
     List<SpeechConfigOption>? options,
   }) async {
+    capturedErrorListener = onError;
     return initializeResult;
   }
 
@@ -204,7 +209,12 @@ class FakeSpeechToText extends SpeechToText {
     SpeechListenOptions? listenOptions,
   }) async {
     resultListener = onResult;
-    return listenResult;
+    listenInvoked = true;
+    if (listenFails) {
+      throw ListenFailedException('listen failed');
+    }
+    // The Android plugin completes listen() with null, not a bool.
+    return null;
   }
 
   @override

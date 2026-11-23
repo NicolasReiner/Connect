@@ -74,6 +74,28 @@ void main() {
     expect(find.byIcon(Icons.mic_none), findsOneWidget);
   });
 
+  testWidgets('holding longer than a long press keeps listening', (
+    tester,
+  ) async {
+    await pumpField(tester);
+
+    final mic = find.byTooltip(AppConfig.actionVoiceInput);
+    final gesture = await tester.startGesture(tester.getCenter(mic));
+    // Past the TextField's long-press deadline, which used to cancel the tap.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+
+    expect(
+      container.read(speechControllerProvider).status,
+      SpeechStatus.listening,
+    );
+    expect(speech.stopInvoked, isFalse);
+
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(speech.stopInvoked, isTrue);
+  });
+
   testWidgets('partial transcript is committed into the text field live', (
     tester,
   ) async {
